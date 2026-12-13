@@ -1,0 +1,69 @@
+import type { BotLevel, PlayerSetup } from "@dd/engine";
+import { BOT_LEVELS, SEAT_NAMES, seatColor } from "./constants";
+
+export interface MatchSetup {
+  playerName: string;
+  /** One entry per bot seat (1–3). */
+  bots: BotLevel[];
+  /** Empty string = random seed. */
+  seed: string;
+}
+
+export const DEFAULT_SETUP: MatchSetup = { playerName: "You", bots: ["normal", "normal", "normal"], seed: "" };
+const STORAGE_KEY = "dice-dynasty:setup:v1";
+
+function isBotLevel(value: unknown): value is BotLevel {
+  return typeof value === "string" && (BOT_LEVELS as string[]).includes(value);
+}
+
+/** Validates untrusted JSON into a MatchSetup, falling back to defaults field by field. */
+export function parseSetup(raw: unknown): MatchSetup {
+  if (typeof raw !== "object" || raw === null) return DEFAULT_SETUP;
+  const obj = raw as Record<string, unknown>;
+  const playerName =
+    typeof obj.playerName === "string" && obj.playerName.trim() ? obj.playerName.slice(0, 16) : DEFAULT_SETUP.playerName;
+  const bots = Array.isArray(obj.bots) ? obj.bots.filter(isBotLevel).slice(0, 3) : [];
+  const seed = typeof obj.seed === "string" ? obj.seed.slice(0, 12) : "";
+  return { playerName, bots: bots.length ? bots : DEFAULT_SETUP.bots, seed };
+}
+
+export function loadSetup(): MatchSetup {
+  try {
+    const text = localStorage.getItem(STORAGE_KEY);
+    return text ? parseSetup(JSON.parse(text)) : DEFAULT_SETUP;
+  } catch {
+    return DEFAULT_SETUP;
+  }
+}
+
+export function saveSetup(setup: MatchSetup): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(setup));
+  } catch {
+    // Private mode / quota: persistence is a nicety only.
+  }
+}
+
+/** Turn a seed string into a uint32; numeric strings are used as-is, others hashed. */
+export function resolveSeed(seed: string, fallback: () => number = () => Math.floor(Math.random() * 2 ** 31)): number {
+  const trimmed = seed.trim();
+  if (!trimmed) return fallback();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) >>> 0;
+  let h = 2166136261;
+  for (let i = 0; i < trimmed.length; i++) h = Math.imul(h ^ trimmed.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export function playersFromSetup(setup: MatchSetup): PlayerSetup[] {
+  const human: PlayerSetup = { id: "p0", name: setup.playerName.trim() || "You", color: seatColor(0), isBot: false };
+  const bots = setup.bots.map(
+    (level, i): PlayerSetup => ({
+      id: `p${i + 1}`,
+      name: SEAT_NAMES[i + 1] ?? `Bot ${i + 1}`,
+      color: seatColor(i + 1),
+      isBot: true,
+      botLevel: level,
+    }),
+  );
+  return [human, ...bots];
+}

@@ -1,0 +1,60 @@
+import { useState } from "react";
+import { useGameStore } from "../game/store";
+import type { Speed } from "../game/view";
+
+const SPEEDS: { id: Speed; label: string }[] = [
+  { id: "1x", label: "1x" },
+  { id: "2x", label: "2x" },
+  { id: "skip", label: "Skip" },
+];
+
+export function TopBar() {
+  const round = useGameStore((s) => s.game?.round ?? 1);
+  const limit = useGameStore((s) => s.game?.balance.turnLimit ?? 30);
+  const speed = useGameStore((s) => s.speed);
+  const setSpeed = useGameStore((s) => s.setSpeed);
+  const toggleLog = useGameStore((s) => s.toggleLog);
+  const goTo = useGameStore((s) => s.goTo);
+  const [confirmQuit, setConfirmQuit] = useState(false);
+
+  return (
+    <div className="topbar">
+      <div className="round-badge" data-testid="round-counter" aria-live="polite">
+        Round <strong>{Math.min(round, limit)}</strong>/{limit}
+      </div>
+      <div className="topbar__right">
+        <div className="speed" role="radiogroup" aria-label="Animation speed">
+          {SPEEDS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={speed === s.id}
+              className={speed === s.id ? "speed__opt is-on" : "speed__opt"}
+              data-testid={`speed-${s.id}`}
+              onClick={() => setSpeed(s.id)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="icon-btn" aria-label="Event log" data-testid="log-button" onClick={() => toggleLog()}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          </svg>
+        </button>
+        {confirmQuit ? (
+          <button type="button" className="btn btn--small btn--danger" onClick={() => goTo("title")} onBlur={() => setConfirmQuit(false)} autoFocus>
+            Quit?
+          </button>
+        ) : (
+          <button type="button" className="icon-btn" aria-label="Quit match" onClick={() => setConfirmQuit(true)}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M7 7l10 10M17 7L7 17" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
