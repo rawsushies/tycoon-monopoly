@@ -136,6 +136,9 @@ export interface PropertyState {
   value: number;
 }
 
+/** Why a player owes money (see `awaitLiquidation`). */
+export type DebtReason = "toll" | "tax" | "fortune" | "payEach";
+
 export type WinReason = "bankruptcy" | "groupMonopoly" | "lineMonopoly" | "resortMonopoly" | "turnLimit";
 
 export type Phase =
@@ -150,7 +153,17 @@ export type Phase =
   /** Landed on the gala tile and owns at least one city: must pick one with `gala`, or `skip`. */
   | { type: "awaitGalaTarget" }
   /** Owes `amount` (to `creditor`, or the bank if null) but lacks cash: `sell` properties or `declareBankruptcy`. */
-  | { type: "awaitLiquidation"; amount: number; creditor: PlayerId | null }
+  | {
+      type: "awaitLiquidation";
+      amount: number;
+      creditor: PlayerId | null;
+      /** (Optional, engine-internal) what the debt is for, so the right event is emitted once paid. */
+      reason?: DebtReason;
+      /** (Optional) tile the toll is owed on, when `reason` is "toll". */
+      tile?: TileIndex;
+      /** (Optional) players who each receive an equal share, when `reason` is "payEach". */
+      recipients?: PlayerId[];
+    }
   | { type: "gameOver" };
 
 export interface GameState {
