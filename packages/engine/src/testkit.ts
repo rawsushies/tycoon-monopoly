@@ -2,7 +2,8 @@
  * Test-only fixtures (not exported from the package index). Lets tests build targeted
  * states and script dice by searching for an RNG state that produces the wanted values.
  */
-import { defaultBalance, fortuneDeck, sunnyMetro } from "@dd/content";
+import { fortuneDeck } from "@dd/content";
+import { testBalance, testMap } from "@dd/content/testing";
 import { applyAction, createGame } from "./engine";
 import { nextInt } from "./rng";
 import type { Action, BalanceConfig, FortuneCard, GameEvent, GameState, PlayerId, PropertyState } from "./types";
@@ -15,8 +16,8 @@ export function game(
 ): GameState {
   return createGame({
     seed: opts.seed ?? 1,
-    map: sunnyMetro,
-    balance: { ...defaultBalance, ...opts.balance },
+    map: testMap,
+    balance: { ...testBalance, ...opts.balance },
     fortuneDeck: opts.deck ?? fortuneDeck,
     players: IDS.slice(0, players).map((id) => ({ id, name: id.toUpperCase(), color: "#000", isBot: false })),
   });

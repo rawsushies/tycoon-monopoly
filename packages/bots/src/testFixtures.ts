@@ -3,7 +3,8 @@
  * runtime (which may still be a stub): `legalFor` mirrors docs/RULES.md closely enough for tests.
  */
 import type { Action, GameState, Phase, PlayerState, PropertyState, TileIndex } from "@dd/engine";
-import { defaultBalance, fortuneDeck, sunnyMetro } from "@dd/content";
+import { fortuneDeck } from "@dd/content";
+import { testBalance, testMap } from "@dd/content/testing";
 import { buildCostOf, ownedTiles, priceOf } from "./analysis";
 
 export interface FixtureOptions {
@@ -25,7 +26,7 @@ export function makeState(opts: FixtureOptions = {}): GameState {
     color: "#000",
     isBot: true,
     botLevel: "normal",
-    cash: defaultBalance.startingCash,
+    cash: testBalance.startingCash,
     position: 0,
     islandTurns: 0,
     doublesInRow: 0,
@@ -33,8 +34,8 @@ export function makeState(opts: FixtureOptions = {}): GameState {
     ...p,
   }));
   const base: GameState = {
-    map: sunnyMetro,
-    balance: defaultBalance,
+    map: testMap,
+    balance: testBalance,
     fortuneDeck,
     seed: 1,
     rng: opts.rng ?? 12345,

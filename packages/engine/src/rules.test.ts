@@ -1,4 +1,5 @@
-import { defaultBalance, fortuneDeck, sunnyMetro } from "@dd/content";
+import { fortuneDeck } from "@dd/content";
+import { testBalance, testMap } from "@dd/content/testing";
 import { describe, expect, it } from "vitest";
 import { buildCost, createGame, currentPlayer, netWorth, sideOf, tollFor } from "./engine";
 import { game, patch } from "./testkit";
@@ -16,12 +17,12 @@ describe("createGame", () => {
   });
 
   it("rejects invalid configs", () => {
-    const base = { seed: 1, map: sunnyMetro, balance: defaultBalance, fortuneDeck };
+    const base = { seed: 1, map: testMap, balance: testBalance, fortuneDeck };
     const pl = (id: string) => ({ id, name: id, color: "#000", isBot: true });
     expect(() => createGame({ ...base, players: [pl("a")] })).toThrow();
     expect(() => createGame({ ...base, players: ["a", "b", "c", "d", "e"].map(pl) })).toThrow();
     expect(() => createGame({ ...base, players: [pl("a"), pl("a")] })).toThrow();
-    expect(() => createGame({ ...base, map: { ...sunnyMetro, sideLength: 7 }, players: [pl("a"), pl("b")] })).toThrow();
+    expect(() => createGame({ ...base, map: { ...testMap, sideLength: 7 }, players: [pl("a"), pl("b")] })).toThrow();
   });
 });
 

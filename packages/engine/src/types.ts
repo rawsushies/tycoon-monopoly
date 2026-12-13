@@ -49,6 +49,11 @@ export interface MapDef {
 
 export interface BalanceConfig {
   startingCash: number;
+  /**
+   * Extra starting cash per seat after the first (seat i gets startingCash + i * seatCashBonus).
+   * Offsets first-mover advantage. Optional; defaults to 0.
+   */
+  seatCashBonus?: number;
   /** Paid when passing or landing on start. */
   salary: number;
   /** Extra paid when landing exactly on start. */

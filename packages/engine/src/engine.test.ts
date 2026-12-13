@@ -177,3 +177,15 @@ describe("illegal input", () => {
     expect(getLegalActions(patch(s, (d) => void (d.current = 9)))).toEqual([]);
   });
 });
+
+describe("seat cash bonus", () => {
+  it("gives each later seat seatCashBonus more starting cash", () => {
+    const s = game(4, { balance: { startingCash: 1_000_000, seatCashBonus: 100_000 } });
+    expect(s.players.map((p) => p.cash)).toEqual([1_000_000, 1_100_000, 1_200_000, 1_300_000]);
+  });
+
+  it("defaults to equal cash when seatCashBonus is absent", () => {
+    const s = game(3, { balance: { startingCash: 1_000_000, seatCashBonus: undefined } });
+    expect(s.players.map((p) => p.cash)).toEqual([1_000_000, 1_000_000, 1_000_000]);
+  });
+});

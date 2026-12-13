@@ -32,9 +32,9 @@ export function createGame(config: GameConfig): GameState {
     fortuneDeck: config.fortuneDeck,
     seed: config.seed,
     rng: seedToRng(config.seed),
-    players: players.map((setup) => ({
+    players: players.map((setup, seat) => ({
       ...setup,
-      cash: balance.startingCash,
+      cash: balance.startingCash + seat * (balance.seatCashBonus ?? 0),
       position: 0,
       islandTurns: 0,
       doublesInRow: 0,

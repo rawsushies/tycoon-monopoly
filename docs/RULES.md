@@ -4,7 +4,7 @@ The source of truth for `@dd/engine`. Types live in `packages/engine/src/types.t
 All numbers come from `BalanceConfig` (`packages/content/src/balance.ts`); never hard-code them.
 
 ## Setup
-- 2–4 players, each starts with `startingCash` on tile 0, `round = 1`, `current = 0`, phase `awaitRoll`.
+- 2–4 players start on tile 0. Seat *i* (0-based) starts with `startingCash + i × seatCashBonus` to offset first-mover advantage; `round = 1`, `current = 0`, phase `awaitRoll`.
 - `rng = seedToRng(seed)`. The same seed + same actions ⇒ identical states and events (determinism is tested).
 - The fortune deck is drawn uniformly at random (with replacement) using the RNG.
 

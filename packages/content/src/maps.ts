@@ -25,7 +25,7 @@ export const sunnyMetro: MapDef = {
     city("Clover Court", "mint", 110_000),
     { kind: "fortune", name: "Fortune" },
     city("Harbor Hop", "peach", 130_000),
-    resort("Bubble Beach", 200_000),
+    resort("Bubble Beach", 300_000),
     city("Dockside Dumpling", "peach", 140_000),
     city("Buoy Boulevard", "peach", 150_000),
     // side 1 (left) — 8..15
@@ -34,7 +34,7 @@ export const sunnyMetro: MapDef = {
     city("Kite Crescent", "sky", 190_000),
     { kind: "fortune", name: "Fortune" },
     city("Petal Path", "lilac", 210_000),
-    resort("Mochi Mountain", 200_000),
+    resort("Mochi Mountain", 300_000),
     city("Lavender Loop", "lilac", 220_000),
     city("Violet Vista", "lilac", 230_000),
     // side 2 (top) — 16..23
@@ -43,7 +43,7 @@ export const sunnyMetro: MapDef = {
     city("Sunbeam Square", "lemon", 270_000),
     { kind: "fortune", name: "Fortune" },
     city("Blossom Bay", "cherry", 300_000),
-    resort("Starfruit Spa", 200_000),
+    resort("Starfruit Spa", 300_000),
     city("Rosy Ridge", "cherry", 310_000),
     city("Cupid Cove", "cherry", 320_000),
     // side 3 (right) — 24..31
@@ -52,7 +52,7 @@ export const sunnyMetro: MapDef = {
     city("Biscuit Bend", "cocoa", 360_000),
     { kind: "tax", name: "Coin Customs" },
     city("Crown Causeway", "royal", 400_000),
-    resort("Aurora Pier", 200_000),
+    resort("Aurora Pier", 300_000),
     city("Velvet Heights", "royal", 420_000),
     city("Diamond Drive", "royal", 450_000),
   ],
