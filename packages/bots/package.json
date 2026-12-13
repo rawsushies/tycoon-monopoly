@@ -1,0 +1,10 @@
+{
+  "name": "@dd/bots",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "@dd/engine": "workspace:*" },
+  "devDependencies": { "@dd/content": "workspace:*" }
+}

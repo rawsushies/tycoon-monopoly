@@ -1,0 +1,9 @@
+{
+  "name": "@dd/sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p .", "sim": "tsx src/cli.ts" },
+  "dependencies": { "@dd/engine": "workspace:*", "@dd/content": "workspace:*", "@dd/bots": "workspace:*" }
+}
