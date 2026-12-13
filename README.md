@@ -1,11 +1,44 @@
-<div align="center">
+# 🎲 Dice Dynasty
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A cute, chibi-3D board-game tycoon for the browser. Roll the dice, buy cities, build them up to landmarks,
+charge sky-high tolls, take over your rivals' streets — and win by bankruptcy, monopoly, or net worth.
 
-  <h1>Built with AI Studio</h2>
+> Status: **Phase 1** — single-player vs bots. See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap and
+> [`docs/RULES.md`](docs/RULES.md) for the exact rules.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Quick start
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+```bash
+corepack enable          # provides pnpm
+pnpm install
+pnpm dev                 # http://localhost:5173
+```
 
-</div>
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Run the web game locally |
+| `pnpm build` | Production build of the web app (`apps/web/dist`) |
+| `pnpm test` / `pnpm coverage` | Unit tests (Vitest) |
+| `pnpm typecheck` / `pnpm lint` | Static checks |
+| `pnpm e2e` | Playwright smoke test |
+| `pnpm sim -- --games 1000 --players 4` | Headless bot-vs-bot balance report |
+
+## Layout
+
+```
+apps/web          React + react-three-fiber client (chibi 3D board, HUD)
+packages/engine   Pure, deterministic TypeScript rules engine (the source of truth)
+packages/content  Maps, balance numbers, fortune cards (data only)
+packages/bots     AI players: easy / normal / hard
+packages/sim      Headless match runner for balance tuning
+```
+
+The engine is a pure reducer — `applyAction(state, action) → { state, events }` — with a seeded RNG, so
+the same code powers the browser, the bots, the simulator, and (Phase 5) the multiplayer server.
+
+## Deploying
+
+Hosted on **Vercel** (config in `vercel.json`): import the GitHub repo at vercel.com/new, keep the
+defaults, and every PR gets a preview URL while `main` deploys to production.

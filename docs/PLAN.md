@@ -1,6 +1,16 @@
-# Tycoon Monopoly: Audit & Build Plan
+# Dice Dynasty (formerly "Tycoon Monopoly"): Audit & Build Plan
 
 _Last updated: 2026-12-13_
+
+## 0. Decisions (2026-12-13)
+
+| Question | Decision |
+|---|---|
+| Bots or online first? | **Bots first.** Online multiplayer stays in Phase 5. |
+| Art direction | **Cute chibi 3D**, procedural for now (react-three-fiber primitives); commissioned/generated models later. |
+| Monetization | **None for now.** The economy is designed so cosmetic-only purchases can be added later. No paid random rewards. |
+| Name | **Dice Dynasty** (avoids the "Monopoly" trademark; run a trademark search before public launch). |
+| Hosting | **Vercel** for the web app (free tier, preview deploy on every PR, works with private repos). **Fly.io** for the Colyseus server in Phase 5. |
 
 ## 1. Repo audit
 
