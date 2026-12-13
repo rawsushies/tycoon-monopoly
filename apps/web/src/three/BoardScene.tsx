@@ -13,6 +13,14 @@ import { Tile, TILE_TOP } from "./Tile";
 import { buildTileModels } from "./tileModels";
 import { Token } from "./Token";
 
+/**
+ * Cheap rendering (no shadows, 1x DPR, no MSAA) for automated browsers and `?lowfx`.
+ * CI runners have no GPU, and software WebGL at full quality is too slow to play a match.
+ */
+const LOW_FX =
+  typeof window !== "undefined" &&
+  (navigator.webdriver || new URLSearchParams(window.location.search).has("lowfx"));
+
 function Lights() {
   return (
     <>
@@ -133,11 +141,11 @@ export default function BoardScene() {
     <Canvas
       className="board-canvas"
       data-testid="board-canvas"
-      shadows="percentage"
+      shadows={LOW_FX ? false : "percentage"}
       flat
-      dpr={[1, 2]}
+      dpr={LOW_FX ? 1 : [1, 2]}
       camera={{ fov: 34, near: 0.1, far: 200, position: [0, 12, 10] }}
-      gl={{ antialias: true, alpha: true }}
+      gl={{ antialias: !LOW_FX, alpha: true }}
       onPointerMissed={() => useGameStore.getState().inspect(null)}
     >
       <Lights />

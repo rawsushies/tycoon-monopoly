@@ -37,6 +37,7 @@ async function playHumanStep(page: Page): Promise<void> {
 }
 
 test("title → setup → match with 3 bots → roll and play a few rounds", async ({ page }) => {
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
@@ -69,7 +70,7 @@ test("title → setup → match with 3 bots → roll and play a few rounds", asy
 
   // Skip animations and play until round 4 (or the game ends).
   await page.getByTestId("speed-skip").click();
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + 150_000;
   let snap = first;
   while (Date.now() < deadline) {
     snap = (await snapshot(page)) ?? snap;
