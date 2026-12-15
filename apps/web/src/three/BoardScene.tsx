@@ -127,6 +127,12 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
   );
 }
 
+/** Render-resolution range. Below ~1.5x the board turns soft on high-density phone screens. */
+const MIN_DPR = 1.5;
+const MAX_DPR = 2;
+const clampDpr = (want: number) =>
+  Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.max(MIN_DPR, Math.round(want * 4) / 4));
+
 /** The lazily-loaded 3D board. */
 export default function BoardScene() {
   const game = useGameStore((s) => s.game);
@@ -134,7 +140,7 @@ export default function BoardScene() {
   const limit = useGameStore((s) => s.game?.balance.turnLimit ?? 30);
   const setTier = useQuality((s) => s.setTier);
   const tier = useQuality((s) => s.tier);
-  const [dpr, setDpr] = useState(() => (LOW_FX ? 1 : Math.min(1.75, window.devicePixelRatio || 1)));
+  const [dpr, setDpr] = useState(() => (LOW_FX ? 1 : Math.min(MAX_DPR, window.devicePixelRatio || 1)));
   if (!game) return null;
   const dusk = duskFor(round, limit);
   return (
@@ -152,10 +158,12 @@ export default function BoardScene() {
         <PerformanceMonitor
           bounds={(refresh) => (refresh > 90 ? [50, 80] : [42, 58])}
           flipflops={3}
-          onChange={({ factor }) => setDpr(Math.min(1.75, window.devicePixelRatio || 1, Math.round((1 + 0.75 * factor) * 4) / 4))}
+          onChange={({ factor }) => setDpr(clampDpr(MIN_DPR + (MAX_DPR - MIN_DPR) * factor))}
           onFallback={() => {
+            // Shed effects (outlines, extras, shadows), not sharpness: a 1x canvas on a ~2.5x
+            // phone screen looks visibly blurry.
             setTier(1);
-            setDpr(1);
+            setDpr(clampDpr(MIN_DPR));
           }}
         />
       )}

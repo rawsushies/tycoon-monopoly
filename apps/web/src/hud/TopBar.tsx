@@ -28,7 +28,8 @@ export function TopBar({ audioSlot }: TopBarProps = {}) {
   return (
     <div className="topbar">
       <div className="round-badge" data-testid="round-counter" aria-live="polite">
-        Round <strong>{Math.min(round, limit)}</strong>/{limit}
+        <span className="round-badge__label">Round </span>
+        <strong>{Math.min(round, limit)}</strong>/{limit}
       </div>
       <div className="topbar__right">
         {audioSlot ? (
@@ -51,6 +52,18 @@ export function TopBar({ audioSlot }: TopBarProps = {}) {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="speed-cycle"
+          data-testid="speed-cycle"
+          aria-label={`Animation speed: ${SPEEDS.find((x) => x.id === speed)?.label ?? speed}. Tap to change.`}
+          onClick={() => {
+            const i = SPEEDS.findIndex((x) => x.id === speed);
+            setSpeed(SPEEDS[(i + 1) % SPEEDS.length]!.id);
+          }}
+        >
+          {SPEEDS.find((x) => x.id === speed)?.label ?? speed}
+        </button>
         <button type="button" className="icon-btn" aria-label="Event log" data-testid="log-button" onClick={() => toggleLog()}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" fill="none" />

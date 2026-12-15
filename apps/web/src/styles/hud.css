@@ -861,3 +861,109 @@
     top: 50%;
   }
 }
+
+/* ───────── Speed: one cycling button on narrow screens ───────── */
+.speed-cycle {
+  display: none;
+  min-width: 48px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--grape);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+/* ───────── Phone fixes: nothing in the HUD may cover another player's numbers ───────── */
+@media (max-width: 640px) {
+  /* Top bar must fit a 340px viewport (e.g. the Claude app's artifact view). */
+  .topbar,
+  .topbar__right {
+    gap: 4px;
+  }
+  .topbar__right {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .round-badge {
+    white-space: nowrap;
+    padding: 6px 10px;
+  }
+  .topbar .icon-btn,
+  .topbar .dd-audio__btn {
+    width: 38px;
+    height: 38px;
+  }
+  .speed {
+    display: none;
+  }
+  .speed-cycle {
+    display: block;
+  }
+
+  /* Luck clovers sit under the face, away from the name row and the TURN pill. */
+  .pcard__luck {
+    top: auto;
+    right: auto;
+    left: 7px;
+    bottom: 3px;
+    transform: scale(0.8);
+    transform-origin: left bottom;
+  }
+  .pcard__face {
+    margin-bottom: 8px;
+  }
+
+  /* Cash floaters: one at a time, over the face instead of over name and cash. */
+  .cash-bubble {
+    right: auto;
+    left: 2px;
+    top: -10px;
+    bottom: auto;
+    padding: 1px 6px;
+    font-size: 12px;
+  }
+  span.cash-bubble:not(:last-of-type) {
+    display: none;
+  }
+
+  /* Speech: cards talk inside their own card instead of covering another card or the ticker. */
+  .pcard .speech,
+  .pcard:nth-child(even) .speech {
+    top: auto;
+    bottom: 4px;
+    left: 44px;
+    right: 6px;
+    max-width: none;
+    width: auto;
+    padding: 5px 9px;
+    font-size: 12px;
+    box-shadow: 0 0 0 2px var(--pc), var(--shadow-sm);
+    transform-origin: left center;
+  }
+  .pcard .speech::before,
+  .pcard:nth-child(even) .speech::before {
+    left: -6px;
+    right: auto;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+    box-shadow: -2px 2px 0 0 var(--pc);
+    border-radius: 0 0 0 3px;
+  }
+}
+@media (max-width: 380px) {
+  .round-badge__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
