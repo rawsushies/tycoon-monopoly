@@ -91,6 +91,18 @@ export interface BalanceConfig {
   groupMonopolyCount: number;
   /** Bias strength 0..1 for a roll with a `bias` (Phase 2 control gauge). 0 disables. */
   rollBiasStrength: number;
+
+  // ── Phase 2 additions (all optional; absent = feature off) ──
+  /** Luck charges each player starts with. A `roll` with a `bias` spends one; with 0 charges bias is illegal. */
+  luckCharges?: number;
+  /** Late-game toll escalation: from `startRound` on, tolls × (1 + perRound × (round − startRound + 1)). */
+  lateTollEscalation?: { startRound: number; perRound: number };
+  /** Salary multiplier for the live player with the lowest net worth (comeback lever). 1 = off. */
+  underdogSalaryMultiplier?: number;
+  /** Landing exactly on start also grants a free one-level upgrade on one of your cities (max level 3). */
+  startLandingFreeUpgrade?: boolean;
+  /** Per-player-count overrides, merged over the base config by `createGame`. */
+  byPlayerCount?: Partial<Record<2 | 3 | 4, Partial<Omit<BalanceConfig, "byPlayerCount">>>>;
 }
 
 export type FortuneEffect =
@@ -131,6 +143,8 @@ export interface PlayerState extends PlayerSetup {
   islandTurns: number;
   doublesInRow: number;
   bankrupt: boolean;
+  /** Remaining luck charges (see BalanceConfig.luckCharges). */
+  luckCharges: number;
 }
 
 export interface PropertyState {
@@ -234,6 +248,7 @@ export type GameEvent =
   | { type: "propertySold"; playerId: PlayerId; tile: TileIndex; amount: number }
   | { type: "playerBankrupt"; playerId: PlayerId; creditor: PlayerId | null }
   | { type: "turnEnded"; playerId: PlayerId }
+  | { type: "luckUsed"; playerId: PlayerId; bias: RollBias; remaining: number }
   | { type: "gameOver"; winner: PlayerId; reason: WinReason };
 
 // ───────────────────────────── API shapes ─────────────────────────────

@@ -39,6 +39,7 @@ export function createGame(config: GameConfig): GameState {
       islandTurns: 0,
       doublesInRow: 0,
       bankrupt: false,
+      luckCharges: 0, // TODO(phase2-rules): balance.luckCharges
     })),
     properties: {},
     current: 0,

@@ -51,6 +51,8 @@ export function describeEvent(event: GameEvent, state: GameState): string | null
       return `${name(event.playerId)} went bankrupt`;
     case "turnEnded":
       return null;
+    case "luckUsed":
+      return `${name(event.playerId)} used a luck charge (${event.bias}) — ${event.remaining} left`;
     case "gameOver":
       return `${name(event.winner)} wins — ${winReasonTitle(event.reason)}!`;
   }

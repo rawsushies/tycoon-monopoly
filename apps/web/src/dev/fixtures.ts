@@ -58,6 +58,7 @@ export function makeFixture(variant: FixtureVariant = "roll", setups: PlayerSetu
     islandTurns: i === 1 ? 2 : 0,
     doublesInRow: 0,
     bankrupt: false,
+    luckCharges: 3,
   }));
   const me = players[0]!;
   let phase: Phase = { type: "awaitRoll" };

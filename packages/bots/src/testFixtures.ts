@@ -31,6 +31,7 @@ export function makeState(opts: FixtureOptions = {}): GameState {
     islandTurns: 0,
     doublesInRow: 0,
     bankrupt: false,
+    luckCharges: 0,
     ...p,
   }));
   const base: GameState = {
