@@ -2,6 +2,8 @@
 
 _Last updated: 2026-12-13_
 
+Research and sources behind this plan: [docs/research/REFERENCES.md](docs/research/REFERENCES.md).
+
 ## 0. Decisions (2026-12-13)
 
 | Question | Decision |
@@ -48,7 +50,7 @@ An **original** online board-game tycoon for the browser, in the same genre as m
 - **Tile types:**
   | Tile | Effect |
   |---|---|
-  | **Start / Payday** | Collect salary when passing; landing gives a bonus and a free upgrade on one of your properties |
+  | **Start / Payday** | Collect salary when passing; landing gives a salary bonus; optional free upgrade (balance flag `startLandingFreeUpgrade`) on one of your properties |
   | **City** (color group of 2–3) | Buy, build, collect tolls |
   | **Resort** | Can't be built on; the toll grows with how many resorts you own |
   | **Fortune** (card) | Draw a fortune card (instant or kept) |
@@ -61,7 +63,7 @@ An **original** online board-game tycoon for the browser, in the same genre as m
 1. **Roll** 2 dice. Doubles = roll again (3 doubles in a row = sent to Detention Island).
    - **Control gauge:** hold-and-release timing gives a bias toward an *odd/even* or *low/high* total. It fills between turns and can't be spammed.
 2. **Move**, then resolve the tile.
-3. **On an empty city:** buy the land, then optionally build in the same action: Outpost → Villa → Tower (one level per visit after the first).
+3. **On an empty city:** buy the land, then optionally build in the same action: Outpost → Villa → Tower (build limits: see docs/RULES.md).
 4. **On an opponent's city:** pay the toll. If you can afford it, you may then **take over** the property for a multiple of its value (default 2×). A **Landmark** (the 4th level, which needs a Tower first) cannot be taken over.
 5. **Can't pay?** Sell buildings or land to the bank at 50%. If still short, you're bankrupt.
 
@@ -85,7 +87,7 @@ Every number (prices, toll multipliers, salary, takeover multiplier) lives in on
 | **Multiple maps** | City World, Island Archipelago, Space Station: each with a map-specific tile type. | 3 |
 | **Bots** | Easy / Normal / Hard. Hard uses expected-value lookahead and knows the win conditions. | 1–2 |
 | **Progression** | Account XP, character levels, daily/weekly quests, achievements. | 4 |
-| **Currencies** | Coins (earned) and Gems (earned slowly or bought). **No paid random loot boxes**; character gacha is earned-currency only, with published odds (see §9). | 4 |
+| **Currencies** | Coins and Gems are earned only. Gems can never buy a random roll; Gems buy cosmetics only. **No paid random loot boxes**; character gacha is earned-currency only, with published odds (see §9). | 4 |
 | **Online multiplayer** | 2–4 players, private room codes, quick match, ranked ladder (Elo/Glicko) with seasons. | 5 |
 | **Social** | Friends, invite links, emotes during matches, spectating. | 5–6 |
 | **Live events** | Rotating rule modifiers ("Double Tolls Weekend"), limited maps, season pass (cosmetic). | 6 |
@@ -109,8 +111,8 @@ packages/
 - **The engine is a pure reducer:** `(state, action, rng) → { state, events[] }`. The same code runs in the browser (single-player), on the server (multiplayer authority), and in the sim. This is the most important call in the plan: it makes the game testable, cheat-resistant, and replayable.
 - **Seeded RNG** (e.g. a mulberry32/xoshiro wrapper) so any match can be replayed from `seed + action log`. This drives bug reports, replays, and anti-cheat.
 - **Events drive animation:** the engine emits `DiceRolled`, `Moved`, `TollPaid`, `TakenOver`… and the UI queues and animates them. Game logic never waits on animations.
-- **State management:** Zustand for UI state; the engine state is immutable (Immer).
-- **Rendering:** React + CSS 3D transforms for the board, plus Framer Motion for pieces, dice, and money effects. Switch to PixiJS only if mobile performance needs it.
+- **State management:** Zustand for UI state; the engine state is immutable via structural copies (no Immer).
+- **Rendering:** React 19 + react-three-fiber + drei for the board, pieces, and dice. The engine's event queue drives all animation.
 - **Monorepo:** pnpm workspaces + Turborepo.
 - **Quality:** Vitest (engine and bots), Playwright (smoke tests: start a game, finish it against bots), ESLint + Prettier, `tsc --noEmit` in CI.
 - **Persistence:** localStorage first (Phases 1–3). Then Supabase (Postgres, auth, realtime presence) or Firebase for accounts, inventory, and ranked data (Phase 4+).
@@ -128,6 +130,7 @@ Each phase ends with something playable and deployed.
 - **Exit:** an empty app deploys to a public URL from `main`.
 
 ### Phase 1: Core engine + hot-seat play (≈1.5–2 weeks)
+**Phase 1 — done (2026-12-13).**
 - [ ] Engine: board, movement, doubles, buy/build/toll, takeover, Landmark, sell/bankrupt, Detention Island, Jet Port, Gala, Tax, Payday
 - [ ] All 5 win conditions
 - [ ] Seeded RNG, action log, replay from log
@@ -137,6 +140,7 @@ Each phase ends with something playable and deployed.
 - **Exit:** a full match vs 1–3 bots, start to finish, in the browser. Engine coverage ≥ 90%.
 
 ### Phase 2: Juice & depth (≈2 weeks)
+**Phase 2 — in progress.**
 - [ ] Dice control gauge
 - [ ] Fortune card deck (~30 cards)
 - [ ] Animation pass: dice tumble, piece hops, coin bursts, takeover "stamp", building rise
