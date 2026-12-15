@@ -13,4 +13,12 @@ export {
   netWorth,
   buildCost,
   sideOf,
+  takeoverPrice,
+  canBeTakenOver,
+  underdogOf,
+  mergeBalance,
+  tollEscalation,
+  tollEscalationOf,
+  lineTiles,
+  monopolyOf,
 } from "./engine";

@@ -12,6 +12,10 @@ export interface CliOptions {
   json: boolean;
   /** undefined = default (rotate when mixed). */
   rotate: boolean | undefined;
+  /** Run 2, 3 and 4 players and print one side-by-side table (with `--set`: default vs variant). */
+  compare: boolean;
+  /** Balance overrides, `key=value` (see overrides.ts). */
+  set: string[];
   help: boolean;
 }
 
@@ -23,6 +27,11 @@ export const USAGE = `Usage: pnpm sim -- [options]
   --seed <n>         seed of the first game; game i uses seed+i (default 1)
   --max-steps <n>    per-game safety cap on actions (default ${DEFAULT_MAX_STEPS})
   --no-rotate        keep levels on fixed seats (default: rotate when levels are mixed)
+  --compare          run 2, 3 and 4 players and print one side-by-side table; with --set,
+                     each player count gets a "default" and a "variant" column
+  --set <k=v>        override a balance field (repeatable; JSON values), e.g.
+                     --set maxLevelOnPurchase=3 --set 2.groupMonopolyCount=2
+                     --set 'lateTollEscalation={"startRound":18,"perRound":0.1}'
   --json             print machine-readable JSON instead of a table
   -h, --help         show this help`;
 
@@ -59,6 +68,8 @@ export function parseCliArgs(argv: string[]): CliOptions {
       json: { type: "boolean", default: false },
       rotate: { type: "boolean" },
       "no-rotate": { type: "boolean" },
+      compare: { type: "boolean", default: false },
+      set: { type: "string", multiple: true },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -72,7 +83,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
       throw new Error(`unknown bot level "${l}" (expected ${LEVELS.join(", ")})`);
   }
   const players = int("players", values.players, 4, 2, 4);
-  if (levels.length > players)
+  if (levels.length > players && !values.compare)
     throw new Error(`--levels lists ${levels.length} levels for ${players} players`);
 
   return {
@@ -83,6 +94,8 @@ export function parseCliArgs(argv: string[]): CliOptions {
     maxSteps: int("max-steps", values["max-steps"], DEFAULT_MAX_STEPS, 1),
     json: values.json ?? false,
     rotate: values["no-rotate"] ? false : values.rotate ? true : undefined,
+    compare: values.compare ?? false,
+    set: values.set ?? [],
     help: values.help ?? false,
   };
 }

@@ -152,24 +152,54 @@ describe("jetport", () => {
   });
 });
 
-describe("roll bias", () => {
-  it("is ignored with strength 0", () => {
+describe("roll bias & luck charges", () => {
+  it("biased rolls are illegal without luck (strength 0 or no charges)", () => {
     const s = setup(game(), { dice: [1, 1] });
-    const plain = roll(s).state;
-    const biased = act(s, { type: "roll", playerId: "a", bias: "high" }).state;
-    expect(biased).toEqual(plain);
+    expect(s.players.map((p) => p.luckCharges)).toEqual([0, 0]);
     expect(getLegalActions(s)).toEqual([{ type: "roll", playerId: "a" }]);
+    expect(applyAction(s, { type: "roll", playerId: "a", bias: "high" }).ok).toBe(false);
+    // Charges but strength 0: luck is switched off.
+    const off = setup(game(2, { balance: { luckCharges: 3 } }), { dice: [1, 1] });
+    expect(off.players[0]!.luckCharges).toBe(3);
+    expect(getLegalActions(off)).toEqual([{ type: "roll", playerId: "a" }]);
+    expect(applyAction(off, { type: "roll", playerId: "a", bias: "odd" }).ok).toBe(false);
+    // Strength but no charges left.
+    const empty = setup(game(2, { balance: { rollBiasStrength: 1 } }), { dice: [1, 1] });
+    expect(getLegalActions(empty)).toHaveLength(1);
+    expect(applyAction(empty, { type: "roll", playerId: "a", bias: "odd" }).ok).toBe(false);
   });
 
-  it("re-rolls a mismatching total with strength 1, and lists biased rolls", () => {
-    const s = setup(game(2, { balance: { rollBiasStrength: 1 } }), { dice: [1, 1] });
+  it("createGame hands out luckCharges from the balance", () => {
+    expect(game(3, { balance: { luckCharges: 2 } }).players.map((p) => p.luckCharges)).toEqual([2, 2, 2]);
+  });
+
+  it("re-rolls a mismatching total with strength 1, lists biased rolls and spends a charge", () => {
+    const s = setup(game(2, { balance: { rollBiasStrength: 1, luckCharges: 2 } }), { dice: [1, 1] });
     expect(getLegalActions(s)).toHaveLength(5);
-    const r = act(s, { type: "roll", playerId: "a", bias: "high" }).state;
+    const { state: r, events } = act(s, { type: "roll", playerId: "a", bias: "high" });
     expect(r.lastRoll).not.toEqual([1, 1]);
-    // A matching total is kept.
+    expect(events[0]).toEqual({ type: "luckUsed", playerId: "a", bias: "high", remaining: 1 });
+    expect(events[1]!.type).toBe("diceRolled");
+    expect(r.players[0]!.luckCharges).toBe(1);
+    // A matching total is kept (and still spends the charge).
     const low = act(s, { type: "roll", playerId: "a", bias: "low" }).state;
     expect(low.lastRoll).toEqual([1, 1]);
+    expect(low.players[0]!.luckCharges).toBe(1);
+    // An unbiased roll keeps the charges.
+    expect(roll(s).state.players[0]!.luckCharges).toBe(2);
     for (const bias of ["odd", "even"] as const) expect(applyAction(s, { type: "roll", playerId: "a", bias }).ok).toBe(true);
     expect(applyAction(s, { type: "roll", playerId: "a", bias: "weird" as never }).ok).toBe(false);
+  });
+
+  it("the last charge disables biased rolls", () => {
+    const s = setup(game(2, { balance: { rollBiasStrength: 0.5, luckCharges: 1 } }), { dice: [3, 4] });
+    const { state, events } = act(s, { type: "roll", playerId: "a", bias: "odd" });
+    expect(events).toContainEqual({ type: "luckUsed", playerId: "a", bias: "odd", remaining: 0 });
+    const next = patch(state, (d) => {
+      d.current = 0;
+      d.phase = { type: "awaitRoll" };
+    });
+    expect(getLegalActions(next)).toEqual([{ type: "roll", playerId: "a" }]);
+    expect(applyAction(next, { type: "roll", playerId: "a", bias: "odd" }).ok).toBe(false);
   });
 });

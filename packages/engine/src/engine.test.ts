@@ -67,6 +67,7 @@ function checkIllegalRejected(s: GameState): void {
   const legalKeys = new Set(legal.map(key));
   const candidates: Action[] = [
     { type: "roll", playerId: id },
+    ...(["odd", "even", "low", "high"] as const).map((bias) => ({ type: "roll" as const, playerId: id, bias })),
     { type: "takeover", playerId: id },
     { type: "skip", playerId: id },
     { type: "payBail", playerId: id },
@@ -80,8 +81,6 @@ function checkIllegalRejected(s: GameState): void {
   ];
   for (const a of candidates) {
     if (legalKeys.has(key(a))) continue;
-    // Rolls are the one action whose variants (bias) can be accepted without being listed.
-    if (a.type === "roll" && legal.some((l) => l.type === "roll")) continue;
     expect(applyAction(s, a).ok, `${key(a)} in ${s.phase.type}`).toBe(false);
   }
 }
@@ -101,7 +100,37 @@ describe("random full games (property test)", () => {
       finished++;
     }
     expect(finished).toBe(120);
-  });
+  }, 30_000);
+
+  it("with every Phase 2 rule switched on: legal actions accepted, invariants hold, games terminate", () => {
+    const phase2 = {
+      rollBiasStrength: 0.5,
+      luckCharges: 2,
+      lateTollEscalation: { startRound: 6, perRound: 0.1 },
+      underdogSalaryMultiplier: 2,
+      startLandingFreeUpgrade: true,
+      maxLevelOnPurchase: 3,
+      groupMonopolyMinCities: 5,
+      lineMonopolyMinTiles: 5,
+      resortTakeoverMultiplier: 2.5,
+      byPlayerCount: { 2: { seatCashBonus: 100_000 }, 4: { turnLimit: 15 } },
+    };
+    for (let seed = 1; seed <= 60; seed++) {
+      const players = 2 + (seed % 3);
+      const start = game(players, { seed: seed * 104_729, balance: { ...phase2, turnLimit: 12 + (seed % 10) } });
+      const { state } = playRandom(start, seed, 20_000, (before, a, after) => {
+        checkInvariants(after);
+        expect(after.players.every((p) => p.luckCharges >= 0 && p.luckCharges <= 2)).toBe(true);
+        if (a.type === "roll" && a.bias) {
+          const id = before.players[before.current]!.id;
+          expect(after.players.find((p) => p.id === id)!.luckCharges).toBe(before.players[before.current]!.luckCharges - 1);
+        }
+        if (seed <= 10) checkIllegalRejected(before);
+      });
+      expect(state.phase.type).toBe("gameOver");
+      expect(state.winner).not.toBeNull();
+    }
+  }, 30_000);
 
   it("all legal actions (not just the chosen one) are accepted", () => {
     for (let seed = 1; seed <= 10; seed++) {
@@ -109,7 +138,7 @@ describe("random full games (property test)", () => {
         for (const a of getLegalActions(before)) expect(applyAction(before, a).ok).toBe(true);
       });
     }
-  });
+  }, 30_000);
 
   it("winners match their reason", () => {
     for (let seed = 1; seed <= 40; seed++) {
@@ -121,7 +150,7 @@ describe("random full games (property test)", () => {
       }
       if (w.reason === "bankruptcy") expect(state.players.filter((p) => !p.bankrupt)).toHaveLength(1);
     }
-  });
+  }, 30_000);
 });
 
 describe("purity and determinism", () => {

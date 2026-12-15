@@ -1,7 +1,7 @@
 import type { Action, BotLevel, GameState, Phase } from "@dd/engine";
 import { describe, expect, it } from "vitest";
 import { botDelayMs, chooseAction, makeRng } from "./index";
-import { makeCtx } from "./policy";
+import { luckKeepValue, makeCtx } from "./policy";
 import { buildPhase, legalFor, makeState } from "./testFixtures";
 
 const LEVELS: BotLevel[] = ["easy", "normal", "hard"];
@@ -311,26 +311,68 @@ describe("jet, gala, roll", () => {
     expect(choose(rich, "normal").type).toBe("payBail");
   });
 
-  it("biases rolls away from rival landmarks when biases are offered", () => {
-    const s = makeState({
-      // Rival landmarks on the even-step tiles 2, 4, 6 from start: "low"/"even" are the worst biases.
-      owned: { 2: [1, 4], 4: [1, 4], 5: [1, 0], 6: [1, 4] },
-      players: [{ position: 0, cash: 2_000_000 }, {}, {}, {}],
-    });
-    const biased = { ...s, balance: { ...s.balance, rollBiasStrength: 0.5 } };
-    const legal: Action[] = [
-      { type: "roll", playerId: "p0" },
-      ...(["odd", "even", "low", "high"] as const).map((bias): Action => ({
-        type: "roll",
-        playerId: "p0",
-        bias,
-      })),
-    ];
+  const luckLegal: Action[] = [
+    { type: "roll", playerId: "p0" },
+    ...(["odd", "even", "low", "high"] as const).map((bias): Action => ({
+      type: "roll",
+      playerId: "p0",
+      bias,
+    })),
+  ];
+  const withLuck = (st: ReturnType<typeof makeState>) => ({
+    ...st,
+    balance: { ...st.balance, rollBiasStrength: 0.5, luckCharges: 3 },
+  });
+
+  it("spends a luck charge to dodge a ruinous toll zone, biased away from it", () => {
+    const s = withLuck(
+      makeState({
+        // Rival landmarks on the even-step tiles 2, 4, 6 from start: "low"/"even" are the worst biases.
+        owned: { 2: [1, 4], 4: [1, 4], 5: [1, 0], 6: [1, 4] },
+        players: [{ position: 0, cash: 450_000, luckCharges: 3 }, {}, {}, {}],
+      }),
+    );
     for (const level of ["normal", "hard"] as const) {
-      const a = chooseAction(biased, legal, { level });
+      const a = chooseAction(s, luckLegal, { level });
       expect(a.type).toBe("roll");
       if (a.type === "roll") expect(["odd", "high"]).toContain(a.bias);
     }
+  });
+
+  it("keeps its luck charges when nothing much is at stake", () => {
+    const s = withLuck(makeState({ players: [{ position: 0, luckCharges: 3 }, {}, {}, {}] }));
+    for (const level of ["normal", "hard"] as const) {
+      const a = chooseAction(s, luckLegal, { level });
+      expect(a).toEqual({ type: "roll", playerId: "p0" });
+    }
+  });
+
+  it("spends a charge to reach a game-winning tile", () => {
+    // p0 owns all of mint, peach and sky except Kite Crescent (10): 9 steps away from tile 1.
+    const s = withLuck(
+      makeState({
+        owned: { 1: [0, 0], 2: [0, 0], 4: [0, 0], 6: [0, 0], 7: [0, 0], 9: [0, 0] },
+        players: [{ position: 1, luckCharges: 1 }, {}, {}, {}],
+      }),
+    );
+    for (const level of ["normal", "hard"] as const) {
+      const a = chooseAction(s, luckLegal, { level });
+      expect(a.type === "roll" && a.bias).toBeTruthy();
+      if (a.type === "roll") expect(["odd", "high"]).toContain(a.bias);
+    }
+  });
+});
+
+describe("luck charge valuation", () => {
+  it("hard values a charge less as rounds run out relative to charges; normal stays strict", () => {
+    const at = (round: number, luckCharges: number) =>
+      makeState({ round, players: [{ luckCharges }, {}, {}, {}] });
+    const hard = (round: number, charges: number) => luckKeepValue(makeCtx(at(round, charges), "hard", () => 0.5));
+    expect(hard(5, 1)).toBeGreaterThan(hard(28, 1));
+    expect(hard(20, 3)).toBeLessThan(hard(20, 1));
+    expect(hard(30, 3)).toBeGreaterThan(0);
+    const normal = luckKeepValue(makeCtx(at(5, 3), "normal", () => 0.5));
+    expect(normal).toBeGreaterThan(hard(5, 3));
   });
 });
 

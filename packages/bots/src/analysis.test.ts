@@ -9,10 +9,19 @@ import {
   maxRivalToll,
   maxRivalTollInReach,
   netWorthOf,
+  futureTollFactor,
+  groupSubsetsFor,
+  lineTilesOf,
+  salaryFor,
   sideOfTile,
+  takeoverPriceOf,
+  takeoverable,
   tollAt,
+  tollEscalation,
   tollFor,
+  underdogOf,
   winDistance,
+  winDistances,
 } from "./analysis";
 import { makeState } from "./testFixtures";
 
@@ -96,5 +105,63 @@ describe("win-condition analysis", () => {
     const s = makeState({ owned: { 1: [1, 4], 2: [0, 0] } });
     expect(acquisitionDelta(s, "p0", 4).completesSet).toBe(false);
     expect(lossOnRelease(s, "p0", 2)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("phase 2 rule mirrors", () => {
+  const withBalance = (s: ReturnType<typeof makeState>, b: object) => ({ ...s, balance: { ...s.balance, ...b } });
+
+  it("applies late toll escalation like the engine", () => {
+    const base = makeState({ owned: { 1: [1, 1], 5: [1, 0] }, round: 12 });
+    const s = withBalance(base, { lateTollEscalation: { startRound: 10, perRound: 0.1 } });
+    expect(tollEscalation(s.balance, 9)).toBe(1);
+    expect(tollAt(s, 1)).toBe(Math.round(100_000 * 0.6 * 1.3));
+    expect(tollAt(s, 5)).toBe(Math.round(200_000 * 0.5 * 1.3));
+    expect(futureTollFactor(s, 3)).toBeCloseTo((1.3 + 1.4 + 1.5) / 3);
+  });
+
+  it("mirrors the underdog salary", () => {
+    const s = withBalance(makeState({ players: [{ cash: 1_000_000 }, {}, {}, {}] }), { underdogSalaryMultiplier: 1.5 });
+    expect(underdogOf(s)).toBe("p0");
+    expect(salaryFor(s, "p0")).toBe(450_000);
+    expect(salaryFor(s, "p1")).toBe(300_000);
+    expect(underdogOf(makeState())).toBeNull(); // everyone tied
+  });
+
+  it("line tiles follow lineMonopolyCitiesOnly; min tiles shorten the distance", () => {
+    const s = makeState({ owned: { 1: [0, 0], 2: [0, 0], 4: [0, 0], 6: [0, 0], 5: [1, 0] } });
+    expect(lineTilesOf(s)[0]).toEqual([1, 2, 4, 5, 6, 7]);
+    // Phase 1 rule: the rival resort blocks side 0 for good (only other conditions remain).
+    expect(winDistances(s, "p0")[1]).toBe(Number.POSITIVE_INFINITY);
+    const cities = withBalance(s, { lineMonopolyCitiesOnly: true });
+    expect(lineTilesOf(cities)[0]).toEqual([1, 2, 4, 6, 7]);
+    expect(winDistances(cities, "p0")[1]).toBe(1);
+    expect(completesSet(cities, "p0", 7)).toBe(true);
+    const fiveOfSix = withBalance(s, { lineMonopolyMinTiles: 5 });
+    expect(winDistances(fiveOfSix, "p0")[1]).toBe(1);
+    // With resort takeovers on, the rival resort is contestable again.
+    expect(winDistances(withBalance(s, { resortTakeoverMultiplier: 2 }), "p0")[1]).toBe(3);
+  });
+
+  it("group monopoly by city count: minimal group sets and distances", () => {
+    const s = makeState();
+    const subsets = groupSubsetsFor(s.map, 5);
+    // Any 2-city group with any 3-city group (4 × 4), or two 3-city groups (6), or three 2-city groups (4).
+    expect(subsets).toHaveLength(26);
+    // mint complete + peach missing one → distance 1 with minCities 5, 2+ otherwise.
+    const near = makeState({ owned: { 1: [0, 0], 2: [0, 0], 4: [0, 0], 6: [0, 0] } });
+    expect(winDistances(withBalance(near, { groupMonopolyMinCities: 5 }), "p0")[0]).toBe(1);
+    expect(winDistances(near, "p0")[0]).toBe(3);
+  });
+
+  it("takeover helpers include resorts only when enabled", () => {
+    const s = makeState({ owned: { 5: [1, 0], 1: [1, 2], 2: [1, 4] } });
+    expect(takeoverable(s, 1)).toBe(true);
+    expect(takeoverable(s, 2)).toBe(false);
+    expect(takeoverable(s, 5)).toBe(false);
+    const r = withBalance(s, { resortTakeoverMultiplier: 2.5 });
+    expect(takeoverable(r, 5)).toBe(true);
+    expect(takeoverPriceOf(r, 5)).toBe(500_000);
+    expect(takeoverPriceOf(s, 1)).toBe(500_000);
   });
 });

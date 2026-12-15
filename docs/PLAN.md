@@ -72,7 +72,7 @@ An **original** online board-game tycoon for the browser, in the same genre as m
 - **Triple Monopoly:** own 3 complete color groups.
 - **Side Monopoly:** own every buyable tile on one side of the board.
 - **Resort Monopoly:** own every resort.
-- **Turn limit** (e.g. 30 turns): the player with the highest net worth wins.
+- **Turn limit** (`turnLimit` rounds, currently 27 — see docs/RULES.md): the player with the highest net worth wins.
 
 ### Economy constants
 Every number (prices, toll multipliers, salary, takeover multiplier) lives in one `balance.json`, so tuning needs no code changes. A headless simulation harness (§5) runs thousands of bot matches to tune it.

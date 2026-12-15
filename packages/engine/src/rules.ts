@@ -1,4 +1,5 @@
 /** Read-only rule calculations (costs, tolls, worth, board geometry). */
+import { tollEscalationOf } from "./balance";
 import { playerById, tileAt } from "./state";
 import type { GameState, PlayerId, TileIndex } from "./types";
 
@@ -36,7 +37,10 @@ export function maxAffordableLevel(state: GameState, tile: TileIndex, from: numb
   return best;
 }
 
-/** Toll a visitor would pay on `tile` right now (0 if unowned / owner bankrupt / not a property). */
+/**
+ * Toll a visitor would pay on `tile` right now (0 if unowned / owner bankrupt / not a property).
+ * Includes the gala and the late-game escalation (`lateTollEscalation`); rounded once at the end.
+ */
 export function tollFor(state: GameState, tile: TileIndex): number {
   const def = tileAt(state, tile);
   const prop = state.properties[tile];
@@ -44,9 +48,10 @@ export function tollFor(state: GameState, tile: TileIndex): number {
   const owner = playerById(state, prop.owner);
   if (!owner || owner.bankrupt) return 0;
   const b = state.balance;
+  const late = tollEscalationOf(state);
   if (def.kind === "city") {
     const gala = state.galaTile === tile ? b.galaMultiplier : 1;
-    return Math.round(def.price * (b.tollMultipliers[prop.level] ?? 0) * gala);
+    return Math.round(def.price * (b.tollMultipliers[prop.level] ?? 0) * gala * late);
   }
   if (def.kind === "resort") {
     const count = Object.keys(state.properties).filter(
@@ -55,14 +60,47 @@ export function tollFor(state: GameState, tile: TileIndex): number {
     const mults = b.resortTollMultipliers;
     // More resorts than multipliers: use the last (highest) one.
     const m = mults[Math.min(count, mults.length) - 1] ?? 0;
-    return Math.round(def.price * m);
+    return Math.round(def.price * m * late);
   }
   return 0;
 }
 
+/** Price to take `tile` over (resorts use `resortTakeoverMultiplier`). */
 export function takeoverPrice(state: GameState, tile: TileIndex): number {
   const prop = state.properties[tile];
-  return prop ? Math.round(state.balance.takeoverMultiplier * prop.value) : Infinity;
+  if (!prop) return Infinity;
+  const resort = tileAt(state, tile)?.kind === "resort";
+  const mult = resort ? state.balance.resortTakeoverMultiplier : state.balance.takeoverMultiplier;
+  return mult === undefined ? Infinity : Math.round(mult * prop.value);
+}
+
+/** Whether `tile` can ever be taken over by a rival (cities below landmark; resorts if enabled). */
+export function canBeTakenOver(state: GameState, tile: TileIndex): boolean {
+  const prop = state.properties[tile];
+  const kind = tileAt(state, tile)?.kind;
+  if (!prop) return false;
+  if (kind === "city") return prop.level < state.balance.landmarkLevel;
+  return kind === "resort" && state.balance.resortTakeoverMultiplier !== undefined;
+}
+
+/**
+ * The live player with the strictly lowest net worth (comeback lever), or null on a tie or when
+ * fewer than two players are alive.
+ */
+export function underdogOf(state: GameState): PlayerId | null {
+  let low: { id: PlayerId; worth: number } | null = null;
+  let tie = false;
+  let live = 0;
+  for (const p of state.players) {
+    if (p.bankrupt) continue;
+    live++;
+    const w = netWorth(state, p.id);
+    if (!low || w < low.worth) {
+      low = { id: p.id, worth: w };
+      tie = false;
+    } else if (w === low.worth) tie = true;
+  }
+  return live >= 2 && low && !tie ? low.id : null;
 }
 
 /** Cash + sum of property values. */

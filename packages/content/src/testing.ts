@@ -25,6 +25,10 @@ export const testBalance: BalanceConfig = Object.freeze({
   turnLimit: 30,
   groupMonopolyCount: 3,
   rollBiasStrength: 0,
+  // Phase 2 rules: explicitly off/neutral (the other optional Phase 2 fields are simply absent).
+  luckCharges: 0,
+  underdogSalaryMultiplier: 1,
+  startLandingFreeUpgrade: false,
 }) as BalanceConfig;
 
 /** The launch map with resorts at their original 200K test price. */

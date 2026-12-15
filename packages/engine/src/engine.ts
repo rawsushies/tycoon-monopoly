@@ -3,6 +3,7 @@
  * Implementation is split across: state (draft helpers), rules (costs/tolls), resolve (dice,
  * movement, tiles, fortune), debt (liquidation/bankruptcy), turn (sequencing), win, legal.
  */
+import { mergeBalance } from "./balance";
 import { bankrupt, sellProperty } from "./debt";
 import { isLegal } from "./legal";
 import { moveSteps, offerUpgrade, resolveTile, rollDice, sendToIsland, teleport } from "./resolve";
@@ -14,18 +15,23 @@ import { checkWin } from "./win";
 import { seedToRng } from "./rng";
 
 export { getLegalActions } from "./legal";
-export { buildCost, netWorth, sideOf, tollFor } from "./rules";
+export { buildCost, canBeTakenOver, netWorth, sideOf, takeoverPrice, tollFor, underdogOf } from "./rules";
+export { mergeBalance, tollEscalation, tollEscalationOf } from "./balance";
+export { lineTiles, monopolyOf } from "./win";
 
 /**
  * Build initial state; phase = awaitRoll for players[0], round 1. Emits nothing (UI may show gameStarted).
+ * `state.balance` is the effective config: `config.balance.byPlayerCount[players.length]` merged over
+ * the base (see `mergeBalance`). Each player starts with `balance.luckCharges ?? 0` luck charges.
  * Throws on an invalid config (not 2–4 players, duplicate ids, wrong tile count) — configs are
  * programmer input, unlike actions.
  */
 export function createGame(config: GameConfig): GameState {
-  const { players, map, balance } = config;
+  const { players, map } = config;
   if (players.length < 2 || players.length > 4) throw new Error("@dd/engine: a game needs 2–4 players");
   if (new Set(players.map((p) => p.id)).size !== players.length) throw new Error("@dd/engine: duplicate player ids");
   if (map.tiles.length !== 4 * map.sideLength) throw new Error("@dd/engine: map must have 4 * sideLength tiles");
+  const balance = mergeBalance(config.balance, players.length);
   return {
     map,
     balance,
@@ -39,7 +45,7 @@ export function createGame(config: GameConfig): GameState {
       islandTurns: 0,
       doublesInRow: 0,
       bankrupt: false,
-      luckCharges: 0, // TODO(phase2-rules): balance.luckCharges
+      luckCharges: Math.max(0, Math.floor(balance.luckCharges ?? 0)),
     })),
     properties: {},
     current: 0,
@@ -115,6 +121,11 @@ function handle(ctx: Ctx, action: Action): void {
 function handleRoll(ctx: Ctx, bias?: RollBias): void {
   const s = ctx.s;
   const p: PlayerState = cur(ctx);
+  if (bias !== undefined) {
+    // Legality guarantees a charge is available (see getLegalActions).
+    p.luckCharges -= 1;
+    emit(ctx, { type: "luckUsed", playerId: p.id, bias, remaining: p.luckCharges });
+  }
   const dice = rollDice(ctx, bias);
   const doubles = dice[0] === dice[1];
   s.lastRoll = dice;

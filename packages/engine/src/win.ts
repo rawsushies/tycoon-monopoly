@@ -14,6 +14,25 @@ function ownsAll(s: GameState, id: PlayerId, tiles: number[]): boolean {
   return tiles.length > 0 && tiles.every((t) => s.properties[t]?.owner === id);
 }
 
+/**
+ * Tiles that make up each side's line monopoly: every city and resort on the side (corners and
+ * other tiles excluded), or only its cities when `lineMonopolyCitiesOnly` is set.
+ */
+export function lineTiles(s: GameState): number[][] {
+  const L = s.map.sideLength;
+  const citiesOnly = s.balance.lineMonopolyCitiesOnly === true;
+  const out: number[][] = [];
+  for (let side = 0; side < 4; side++) {
+    const line: number[] = [];
+    for (let i = side * L + 1; i < (side + 1) * L; i++) {
+      const k = s.map.tiles[i]?.kind;
+      if (k === "city" || (k === "resort" && !citiesOnly)) line.push(i);
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 /** Monopoly reason achieved by `id`, if any (group → line → resort). */
 export function monopolyOf(s: GameState, id: PlayerId): WinReason | null {
   const tiles = s.map.tiles;
@@ -22,17 +41,19 @@ export function monopolyOf(s: GameState, id: PlayerId): WinReason | null {
     if (t.kind === "city") groups.set(t.group, [...(groups.get(t.group) ?? []), i]);
   });
   let complete = 0;
-  for (const g of groups.values()) if (ownsAll(s, id, g)) complete++;
-  if (s.balance.groupMonopolyCount > 0 && complete >= s.balance.groupMonopolyCount) return "groupMonopoly";
+  let completeCities = 0;
+  for (const g of groups.values()) {
+    if (!ownsAll(s, id, g)) continue;
+    complete++;
+    completeCities += g.length;
+  }
+  const b = s.balance;
+  if (b.groupMonopolyCount > 0 && complete >= b.groupMonopolyCount) return "groupMonopoly";
+  if (b.groupMonopolyMinCities !== undefined && complete > 0 && completeCities >= b.groupMonopolyMinCities) return "groupMonopoly";
 
-  const L = s.map.sideLength;
-  for (let side = 0; side < 4; side++) {
-    const line: number[] = [];
-    for (let i = side * L + 1; i < (side + 1) * L; i++) {
-      const k = tiles[i]?.kind;
-      if (k === "city" || k === "resort") line.push(i);
-    }
-    if (ownsAll(s, id, line)) return "lineMonopoly";
+  for (const line of lineTiles(s)) {
+    const need = Math.min(line.length, b.lineMonopolyMinTiles ?? line.length);
+    if (line.length > 0 && line.filter((t) => s.properties[t]?.owner === id).length >= need) return "lineMonopoly";
   }
 
   const resorts = tiles.flatMap((t, i) => (t.kind === "resort" ? [i] : []));

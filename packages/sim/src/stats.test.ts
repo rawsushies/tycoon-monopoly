@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { formatReport } from "./format";
 import { rotate, runBatch } from "./index";
 import type { MatchOptions } from "./match";
-import { aggregate, median, type MatchEndReason, type MatchResult } from "./stats";
+import { formatComparison } from "./format";
+import { applyOverrides } from "./overrides";
+import { defaultBalance } from "@dd/content";
+import { aggregate, ci95, leadChangesOf, median, percentile, rate, type MatchEndReason, type MatchResult } from "./stats";
 
 function fake(
   seat: number | null,
@@ -11,6 +14,7 @@ function fake(
   rounds: number,
   levels: BotLevel[],
   steps = 100,
+  extra: Partial<MatchResult> = {},
 ): MatchResult {
   return {
     seed: 0,
@@ -18,6 +22,12 @@ function fake(
     reason,
     rounds,
     steps,
+    turns: steps / 2,
+    landmarks: 0,
+    takeovers: 0,
+    luckUsed: 0,
+    leaders: [],
+    ...extra,
     finalNetWorths: levels.map((_, i) => (i === seat ? 5_000_000 : 1_000_000)),
     levels,
   };
@@ -116,5 +126,82 @@ describe("runBatch (injected match runner)", () => {
     expect(rotate([1, 2, 3], 1)).toEqual([3, 1, 2]);
     expect(rotate([1, 2, 3], 3)).toEqual([1, 2, 3]);
     expect(rotate([], 2)).toEqual([]);
+  });
+});
+
+describe("phase 2 metrics", () => {
+  const L2: BotLevel[] = ["normal", "normal"];
+  const games = [
+    // Leader after round 10 (seat 0) wins; one lead change (1 → 0) along the way.
+    fake(0, "turnLimit", 30, L2, 100, { leaders: [1, ...Array(29).fill(0)], landmarks: 2, takeovers: 1, luckUsed: 3 }),
+    // Leader after round 10 (seat 0) loses to seat 1.
+    fake(1, "groupMonopoly", 12, L2, 100, { leaders: Array(11).fill(0) }),
+    // Too short to have a round-10 leader.
+    fake(0, "bankruptcy", 5, L2, 100, { leaders: [0, 0, 0, 0] }),
+  ];
+  const s = aggregate(games);
+
+  it("counts lead changes including the final winner", () => {
+    expect(games.map(leadChangesOf)).toEqual([1, 1, 0]);
+    expect(s.leadChanges).toEqual({ avg: 0.7, median: 1 });
+  });
+
+  it("computes P(win | leader at round k) over games that completed round k", () => {
+    expect(s.leaderWins[10]).toMatchObject({ pct: 50, n: 2 });
+    expect(s.leaderWins[5]).toMatchObject({ pct: 50, n: 2 });
+    expect(s.leaderWins[20]).toMatchObject({ pct: 100, n: 1 });
+  });
+
+  it("reports landmark / takeover / luck rates and the turn-limit margin", () => {
+    expect(s.landmarksPerGame).toBe(0.67);
+    expect(s.landmarkGames).toMatchObject({ pct: 33.3, n: 3 });
+    expect(s.takeoversPerGame).toBe(0.33);
+    expect(s.luckPerGame).toBe(1);
+    // fake(): winner 5M vs 1M → 80% margin.
+    expect(s.turnLimitMarginPct).toBe(80);
+    expect(s.turnLimitClose).toMatchObject({ pct: 0, n: 1 });
+    expect(s.turns).toMatchObject({ median: 50, p90: 50 });
+  });
+
+  it("95% confidence intervals use the normal approximation", () => {
+    expect(ci95(50, 100)).toBe(9.8);
+    expect(ci95(0, 0)).toBe(0);
+    expect(rate(25, 100)).toEqual({ pct: 25, ci: 8.5, n: 100 });
+    expect(s.winReasonRates.turnLimit).toEqual({ pct: 33.3, ci: 53.3, n: 3 });
+    expect(s.seats[0]).toMatchObject({ wins: 2, winPct: 66.7 });
+    expect(s.seatSpread).toBe(33.4);
+    expect(percentile([5, 1, 4, 2, 3], 0.9)).toBe(5);
+  });
+
+  it("formats a side-by-side comparison", () => {
+    const text = formatComparison([
+      { label: "2p", stats: s },
+      { label: "2p again", stats: s },
+    ]);
+    expect(text.split("\n")[0]).toMatch(/metric\s+2p\s+2p again/);
+    expect(text).toMatch(/leader@10 wins\s+50% ±\d/);
+    expect(text).toMatch(/turnLimit\s+33.3% ±53.3/);
+  });
+});
+
+describe("applyOverrides", () => {
+  it("sets top-level and per-player-count fields from JSON values", () => {
+    const before = structuredClone(defaultBalance);
+    const b = applyOverrides(defaultBalance, [
+      "maxLevelOnPurchase=3",
+      'lateTollEscalation={"startRound":18,"perRound":0.1}',
+      "2.groupMonopolyCount=2",
+      "startLandingFreeUpgrade=true",
+    ]);
+    expect(b.maxLevelOnPurchase).toBe(3);
+    expect(b.lateTollEscalation).toEqual({ startRound: 18, perRound: 0.1 });
+    expect(b.byPlayerCount?.[2]?.groupMonopolyCount).toBe(2);
+    expect(b.startLandingFreeUpgrade).toBe(true);
+    expect(defaultBalance).toEqual(before); // never mutated
+  });
+
+  it("rejects malformed overrides", () => {
+    expect(() => applyOverrides(defaultBalance, ["nonsense"])).toThrow(/key=value/);
+    expect(() => applyOverrides(defaultBalance, ["a.b.c=1"])).toThrow(/bad key/);
   });
 });

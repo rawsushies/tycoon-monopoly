@@ -1,7 +1,7 @@
 /** Movement, dice and tile resolution. */
 import { charge } from "./debt";
 import { nextInt, nextRandom } from "./rng";
-import { buildCost, maxAffordableLevel, takeoverPrice, tollFor } from "./rules";
+import { buildCost, canBeTakenOver, maxAffordableLevel, takeoverPrice, tollFor, underdogOf } from "./rules";
 import { addCash, cur, emit, findTile, ownedCities, ownedTiles, tileAt, type Ctx } from "./state";
 import { continueTurn } from "./turn";
 import type { RollBias, TileIndex } from "./types";
@@ -42,9 +42,40 @@ export function rollDice(ctx: Ctx, bias?: RollBias): [number, number] {
 function paySalary(ctx: Ctx, landedOnStart: boolean): void {
   const p = cur(ctx);
   const b = ctx.s.balance;
+  // The comeback bonus is judged before the salary lands, and paid as a separate cash change.
+  const underdog = (b.underdogSalaryMultiplier ?? 1) !== 1 && underdogOf(ctx.s) === p.id;
   p.cash += b.salary;
   emit(ctx, { type: "salaryPaid", playerId: p.id, amount: b.salary });
-  if (landedOnStart) addCash(ctx, p, b.startLandingBonus, "startLandingBonus");
+  if (underdog) addCash(ctx, p, Math.round(b.salary * (b.underdogSalaryMultiplier! - 1)), "underdogSalary");
+  if (landedOnStart) {
+    addCash(ctx, p, b.startLandingBonus, "startLandingBonus");
+    if (b.startLandingFreeUpgrade) startLandingUpgrade(ctx);
+  }
+}
+
+/**
+ * Free one-level upgrade for landing exactly on start: the player's most developed city below the
+ * tower (ties → higher land price → lower index). Free, so `value` is unchanged.
+ */
+function startLandingUpgrade(ctx: Ctx): void {
+  const s = ctx.s;
+  const p = cur(ctx);
+  const cap = s.balance.landmarkLevel - 1;
+  let best: TileIndex | null = null;
+  for (const t of ownedCities(s, p.id)) {
+    const lvl = s.properties[t]!.level;
+    if (lvl >= cap) continue;
+    if (best === null) {
+      best = t;
+      continue;
+    }
+    const bl = s.properties[best]!.level;
+    if (lvl > bl || (lvl === bl && price(ctx, t) > price(ctx, best))) best = t;
+  }
+  if (best === null) return;
+  const prop = s.properties[best]!;
+  prop.level += 1;
+  emit(ctx, { type: "built", playerId: p.id, tile: best, level: prop.level, cost: 0 });
 }
 
 /** Walk `steps` (negative = backwards; going backwards over start pays nothing). */
@@ -139,7 +170,7 @@ function resolveProperty(ctx: Ctx, tile: TileIndex): void {
   const toll = tollFor(s, tile);
   if (toll > 0 && !charge(ctx, toll, prop.owner, { reason: "toll", tile })) return;
   const price = takeoverPrice(s, tile);
-  if (tileAt(s, tile)?.kind === "city" && prop.level < s.balance.landmarkLevel && p.cash >= price) {
+  if (canBeTakenOver(s, tile) && p.cash >= price) {
     s.phase = { type: "awaitTakeover", tile, price };
     return;
   }

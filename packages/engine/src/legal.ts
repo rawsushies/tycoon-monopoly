@@ -1,14 +1,14 @@
 /** Legal-action enumeration. `applyAction` accepts exactly these (see `isLegal`). */
 import { buildCost } from "./rules";
 import { ownedCities, ownedTiles } from "./state";
-import type { Action, GameState, RollBias } from "./types";
+import type { Action, GameState, PlayerState, RollBias } from "./types";
 
 export const ROLL_BIASES: readonly RollBias[] = ["odd", "even", "low", "high"];
 
 /**
  * Every legal action for the player who must act now. Empty when the game is over.
- * `roll` is listed without a bias; when `rollBiasStrength > 0` the four biased variants are
- * listed too. (A biased roll is always *accepted*; with strength 0 the bias is simply ignored.)
+ * `roll` is listed without a bias; the four biased variants are listed too when
+ * `rollBiasStrength > 0` and the player has a luck charge left (a biased roll spends one).
  */
 export function getLegalActions(state: GameState): Action[] {
   const p = state.players[state.current];
@@ -18,7 +18,7 @@ export function getLegalActions(state: GameState): Action[] {
   switch (phase.type) {
     case "awaitRoll": {
       const out: Action[] = [{ type: "roll", playerId }];
-      if (state.balance.rollBiasStrength > 0) for (const bias of ROLL_BIASES) out.push({ type: "roll", playerId, bias });
+      if (canUseLuck(state, p)) for (const bias of ROLL_BIASES) out.push({ type: "roll", playerId, bias });
       if (p.islandTurns > 0 && p.cash >= state.balance.bail) out.push({ type: "payBail", playerId });
       return out;
     }
@@ -52,11 +52,16 @@ export function getLegalActions(state: GameState): Action[] {
   }
 }
 
-/** Whether `action` is one of the legal actions (a roll's bias only needs to be a valid bias). */
+/** Whether `p` may make a biased roll: luck is enabled (`rollBiasStrength > 0`) and a charge is left. */
+export function canUseLuck(state: GameState, p: PlayerState): boolean {
+  return state.balance.rollBiasStrength > 0 && p.luckCharges > 0;
+}
+
+/** Whether `action` is one of the legal actions (biased rolls must match a listed bias). */
 export function isLegal(state: GameState, action: Action): boolean {
-  if (action.type === "roll" && action.bias !== undefined && !ROLL_BIASES.includes(action.bias)) return false;
   return getLegalActions(state).some((a) => {
     if (a.type !== action.type) return false;
+    if (a.type === "roll") return a.bias === (action as { bias?: unknown }).bias;
     if (a.type === "build") return a.level === (action as { level?: unknown }).level;
     if (a.type === "jet" || a.type === "gala" || a.type === "sell") return a.tile === (action as { tile?: unknown }).tile;
     return true;

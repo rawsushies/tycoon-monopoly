@@ -4,7 +4,7 @@
  * Everything here is computed from `GameState` + `BalanceConfig` per docs/RULES.md, so the bots
  * do not depend on the engine's runtime helpers (only on its types).
  */
-import type { GameState, MapDef, PlayerId, PlayerState, RollBias, TileIndex } from "@dd/engine";
+import type { BalanceConfig, GameState, MapDef, PlayerId, PlayerState, RollBias, TileIndex } from "@dd/engine";
 
 // ───────────────────────────── Board structure ─────────────────────────────
 
@@ -14,6 +14,8 @@ export interface BoardInfo {
   groups: Map<string, TileIndex[]>;
   /** City/resort tiles per side ("line"), corners excluded. */
   sides: TileIndex[][];
+  /** City tiles per side (the line monopoly when `lineMonopolyCitiesOnly`). */
+  sideCities: TileIndex[][];
   resorts: TileIndex[];
   /** All city/resort tiles. */
   properties: TileIndex[];
@@ -26,6 +28,7 @@ export function boardInfo(map: MapDef): BoardInfo {
   if (cached) return cached;
   const groups = new Map<string, TileIndex[]>();
   const sides: TileIndex[][] = [[], [], [], []];
+  const sideCities: TileIndex[][] = [[], [], [], []];
   const resorts: TileIndex[] = [];
   const properties: TileIndex[] = [];
   map.tiles.forEach((def, i) => {
@@ -33,6 +36,7 @@ export function boardInfo(map: MapDef): BoardInfo {
     properties.push(i);
     const side = sideOfTile(map, i);
     if (side !== null) (sides[side] ??= []).push(i);
+    if (side !== null && def.kind === "city") (sideCities[side] ??= []).push(i);
     if (def.kind === "resort") resorts.push(i);
     else {
       const g = groups.get(def.group) ?? [];
@@ -40,9 +44,15 @@ export function boardInfo(map: MapDef): BoardInfo {
       groups.set(def.group, g);
     }
   });
-  const info: BoardInfo = { n: map.tiles.length, groups, sides, resorts, properties };
+  const info: BoardInfo = { n: map.tiles.length, groups, sides, sideCities, resorts, properties };
   boardCache.set(map, info);
   return info;
+}
+
+/** Tiles of each side's line monopoly under the state's rules (mirrors engine `lineTiles`). */
+export function lineTilesOf(state: GameState): TileIndex[][] {
+  const info = boardInfo(state.map);
+  return state.balance.lineMonopolyCitiesOnly ? info.sideCities : info.sides;
 }
 
 /** Side 0..3 of a tile, or null for corners. */
@@ -88,11 +98,27 @@ export function resortsOwnedBy(state: GameState, id: PlayerId): number {
   return boardInfo(state.map).resorts.filter((t) => ownerOf(state, t) === id).length;
 }
 
-/** City toll at a given level (gala applied if the tile hosts it). */
+/** Late-game toll multiplier (mirrors engine `tollEscalation`). */
+export function tollEscalation(balance: BalanceConfig, round: number): number {
+  const e = balance.lateTollEscalation;
+  if (!e || round < e.startRound) return 1;
+  return 1 + e.perRound * (round - e.startRound + 1);
+}
+
+/** Average toll escalation over the next `rounds` rounds (for valuing future toll income). */
+export function futureTollFactor(state: GameState, rounds: number): number {
+  const last = Math.min(state.balance.turnLimit, state.round + Math.max(1, rounds) - 1);
+  let sum = 0;
+  for (let r = state.round; r <= last; r++) sum += tollEscalation(state.balance, r);
+  return sum / Math.max(1, last - state.round + 1);
+}
+
+/** City toll at a given level (gala and late escalation applied). */
 export function cityTollAtLevel(state: GameState, tile: TileIndex, level: number): number {
   const price = priceOf(state.map, tile);
   const gala = state.galaTile === tile ? state.balance.galaMultiplier : 1;
-  return Math.round(price * (state.balance.tollMultipliers[level] ?? 0) * gala);
+  const late = tollEscalation(state.balance, state.round);
+  return Math.round(price * (state.balance.tollMultipliers[level] ?? 0) * gala * late);
 }
 
 /** Toll a visitor would pay on `tile` right now. */
@@ -106,9 +132,49 @@ export function tollAt(state: GameState, tile: TileIndex): number {
     const mults = state.balance.resortTollMultipliers;
     const count = resortsOwnedBy(state, owner);
     const m = mults[Math.min(count, mults.length) - 1] ?? 0;
-    return Math.round(def.price * m);
+    return Math.round(def.price * m * tollEscalation(state.balance, state.round));
   }
   return 0;
+}
+
+/** Can a rival ever take `tile` over? (cities below landmark; resorts when enabled) */
+export function takeoverable(state: GameState, tile: TileIndex): boolean {
+  const def = state.map.tiles[tile];
+  const prop = state.properties[tile];
+  if (!def || !prop) return false;
+  if (def.kind === "city") return prop.level < state.balance.landmarkLevel;
+  return def.kind === "resort" && state.balance.resortTakeoverMultiplier !== undefined;
+}
+
+/** Takeover price of an owned tile (Infinity if it can't be taken over). */
+export function takeoverPriceOf(state: GameState, tile: TileIndex): number {
+  const prop = state.properties[tile];
+  if (!prop || !takeoverable(state, tile)) return Number.POSITIVE_INFINITY;
+  const resort = state.map.tiles[tile]?.kind === "resort";
+  const mult = resort ? state.balance.resortTakeoverMultiplier! : state.balance.takeoverMultiplier;
+  return Math.round(mult * prop.value);
+}
+
+/** Mirrors engine `underdogOf`: the live player with the strictly lowest net worth, or null. */
+export function underdogOf(state: GameState): PlayerId | null {
+  let low: { id: PlayerId; worth: number } | null = null;
+  let tie = false;
+  const live = alivePlayers(state);
+  for (const p of live) {
+    const w = netWorthOf(state, p.id);
+    if (!low || w < low.worth) {
+      low = { id: p.id, worth: w };
+      tie = false;
+    } else if (w === low.worth) tie = true;
+  }
+  return live.length >= 2 && low && !tie ? low.id : null;
+}
+
+/** Salary `id` would receive when passing start now (includes the underdog bonus). */
+export function salaryFor(state: GameState, id: PlayerId): number {
+  const b = state.balance;
+  const m = b.underdogSalaryMultiplier ?? 1;
+  return m !== 1 && underdogOf(state) === id ? Math.round(b.salary * m) : b.salary;
 }
 
 /** Toll `visitor` would pay on `tile` (0 if they own it or it is unowned). */
@@ -198,7 +264,11 @@ export interface OwnershipOverride {
   owner: PlayerId | null;
 }
 
-/** Weight of a missing tile: unowned = 1, rival-owned = 1.5 (needs a takeover), landmark = impossible. */
+/**
+ * Weight of a missing tile: unowned = 1, rival-owned = 1.5 (needs a takeover; resorts 2 when
+ * resort takeovers are on), impossible = Infinity (a rival landmark, or a rival resort while
+ * resorts can't be taken over).
+ */
 function missingWeight(
   state: GameState,
   tile: TileIndex,
@@ -206,9 +276,12 @@ function missingWeight(
   overridden: boolean,
 ): number {
   if (owner === null) return 1;
+  if (state.map.tiles[tile]?.kind === "resort") {
+    return state.balance.resortTakeoverMultiplier === undefined ? Number.POSITIVE_INFINITY : 2;
+  }
+  if (overridden) return 1.5; // a hypothetical new owner: the current level may not apply
   const level = state.properties[tile]?.level ?? 0;
-  // A rival's landmark can never be taken over. (A hypothetical new owner keeps the level too.)
-  if (level >= state.balance.landmarkLevel && !overridden) return Number.POSITIVE_INFINITY;
+  if (level >= state.balance.landmarkLevel) return Number.POSITIVE_INFINITY;
   return 1.5;
 }
 
@@ -231,12 +304,52 @@ export function winDistances(
     }, 0);
 
   const out: number[] = [];
-  const groupMissing = [...info.groups.values()].map(missing).sort((a, b) => a - b);
+  const perGroup = [...info.groups.values()].map(missing);
+  let group = Number.POSITIVE_INFINITY;
+  const groupMissing = [...perGroup].sort((a, b) => a - b);
   const need = state.balance.groupMonopolyCount;
   if (need > 0 && groupMissing.length >= need)
-    out.push(groupMissing.slice(0, need).reduce((a, b) => a + b, 0));
-  for (const side of info.sides) if (side.length > 0) out.push(missing(side));
+    group = groupMissing.slice(0, need).reduce((a, b) => a + b, 0);
+  const minCities = state.balance.groupMonopolyMinCities;
+  if (minCities !== undefined) {
+    for (const subset of groupSubsetsFor(state.map, minCities)) {
+      let d = 0;
+      for (const g of subset) d += perGroup[g]!;
+      group = Math.min(group, d);
+    }
+  }
+  if (Number.isFinite(group) || need > 0 || minCities !== undefined) out.push(group);
+  for (const side of lineTilesOf(state)) {
+    if (side.length === 0) continue;
+    const need = Math.min(side.length, state.balance.lineMonopolyMinTiles ?? side.length);
+    // The cheapest `need` tiles of the side (owned tiles weigh 0).
+    const weights = side.map((t) => missing([t])).sort((a, b) => a - b);
+    out.push(weights.slice(0, need).reduce((a, b) => a + b, 0));
+  }
   if (info.resorts.length > 0) out.push(missing(info.resorts));
+  return out;
+}
+
+const subsetCache = new WeakMap<MapDef, Map<number, number[][]>>();
+
+/**
+ * Minimal sets of colour groups (indices in `boardInfo(map).groups` order) whose cities add up to
+ * at least `minCities` — the ways to win a group monopoly under `groupMonopolyMinCities`.
+ */
+export function groupSubsetsFor(map: MapDef, minCities: number): number[][] {
+  let byN = subsetCache.get(map);
+  if (!byN) subsetCache.set(map, (byN = new Map()));
+  const hit = byN.get(minCities);
+  if (hit) return hit;
+  const sizes = [...boardInfo(map).groups.values()].map((g) => g.length);
+  const out: number[][] = [];
+  for (let mask = 1; mask < 1 << sizes.length; mask++) {
+    const members = sizes.flatMap((_, i) => ((mask >> i) & 1 ? [i] : []));
+    const total = members.reduce((a, i) => a + sizes[i]!, 0);
+    // Minimal: dropping any member falls below the threshold.
+    if (total >= minCities && members.every((i) => total - sizes[i]! < minCities)) out.push(members);
+  }
+  byN.set(minCities, out);
   return out;
 }
 
@@ -304,7 +417,11 @@ export function completesSet(state: GameState, me: PlayerId, tile: TileIndex): b
   if (def?.kind === "city" && ownsAll(info.groups.get(def.group) ?? [])) return true;
   if (def?.kind === "resort" && ownsAll(info.resorts)) return true;
   const side = sideOfTile(state.map, tile);
-  return side !== null && ownsAll(info.sides[side] ?? []);
+  const line = side === null ? [] : (lineTilesOf(state)[side] ?? []);
+  if (!line.includes(tile)) return false;
+  const need = Math.min(line.length, state.balance.lineMonopolyMinTiles ?? line.length);
+  const owned = line.filter((t) => t === tile || ownerOf(state, t) === me).length;
+  return owned >= need && owned - 1 < need;
 }
 
 /** Share (0..1) of the tile's group/side already owned by `me` — "strengthens" a set. */
@@ -317,6 +434,7 @@ export function setShare(state: GameState, me: PlayerId, tile: TileIndex): numbe
   if (def?.kind === "city") best = Math.max(best, share(info.groups.get(def.group) ?? []));
   if (def?.kind === "resort") best = Math.max(best, share(info.resorts));
   const side = sideOfTile(state.map, tile);
-  if (side !== null) best = Math.max(best, share(info.sides[side] ?? []));
+  const line = side === null ? [] : (lineTilesOf(state)[side] ?? []);
+  if (line.includes(tile)) best = Math.max(best, share(line));
   return best;
 }

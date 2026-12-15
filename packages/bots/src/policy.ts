@@ -14,6 +14,7 @@ import {
   buildCostOf,
   cityTollAtLevel,
   diceDistribution,
+  futureTollFactor,
   liquidationValue,
   lossOnRelease,
   maxRivalToll,
@@ -21,7 +22,10 @@ import {
   ownerOf,
   priceOf,
   resortsOwnedBy,
+  salaryFor,
   setShare,
+  takeoverPriceOf,
+  takeoverable,
   taxFor,
   tollAt,
   tollFor,
@@ -129,10 +133,11 @@ export function nextRollRisk(ctx: Ctx, from: TileIndex, cash: number, extraValue
   const n = state.map.tiles.length;
   const dist = diceDistribution();
   const liquid = liquidationValue(state, ctx.me.id) + extraValue * state.balance.sellBackRatio;
+  const pay = salaryFor(state, ctx.me.id);
   let risk = 0;
   for (let s = 2; s <= 12; s++) {
     const t = (from + s) % n;
-    const salary = from + s >= n ? state.balance.salary : 0;
+    const salary = from + s >= n ? pay : 0;
     risk +=
       (dist[s] ?? 0) * shortfallPenalty(ctx, dueAt(ctx, t, extraValue), cash + salary, liquid);
   }
@@ -168,8 +173,11 @@ export function landingValue(ctx: Ctx, t: TileIndex, cash = ctx.me.cash): number
   const def = state.map.tiles[t];
   if (!def) return 0;
   switch (def.kind) {
-    case "start":
-      return b.startLandingBonus; // salary itself is added by the caller when passing/landing on start
+    case "start": {
+      // Salary itself is added by the caller when passing/landing on start.
+      const upgrade = b.startLandingFreeUpgrade ? freeUpgradeValue(ctx) : 0;
+      return b.startLandingBonus + upgrade;
+    }
     case "fortune":
       return fortuneEV(ctx);
     case "tax":
@@ -200,9 +208,8 @@ export function landingValue(ctx: Ctx, t: TileIndex, cash = ctx.me.cash): number
       }
       const toll = tollAt(state, t);
       let v = -shortfallAware(ctx, toll, cash);
-      const prop = state.properties[t]!;
-      if (def.kind === "city" && prop.level < b.landmarkLevel) {
-        const price = b.takeoverMultiplier * prop.value;
+      if (takeoverable(state, t)) {
+        const price = takeoverPriceOf(state, t);
         if (cash - toll >= price) {
           const d = acquisitionDelta(state, me.id, t);
           if (d.wins || d.completesSet) v += 0.5 * (d.selfGain + d.blockGain) * ctx.unit;
@@ -213,22 +220,42 @@ export function landingValue(ctx: Ctx, t: TileIndex, cash = ctx.me.cash): number
   }
 }
 
+/** Money value of a free one-level upgrade on the bot's best city below the tower. */
+function freeUpgradeValue(ctx: Ctx): number {
+  const { state, me } = ctx;
+  const cap = state.balance.landmarkLevel - 1;
+  let best = 0;
+  for (const [k, prop] of Object.entries(state.properties)) {
+    const t = Number(k);
+    if (prop.owner !== me.id || prop.level >= cap || state.map.tiles[t]?.kind !== "city") continue;
+    best = Math.max(best, buildCostOf(state, t, prop.level, prop.level + 1));
+  }
+  return best;
+}
+
 /** A payment, plus the extra pain of liquidating if it exceeds cash. */
 function shortfallAware(ctx: Ctx, due: number, cash: number): number {
   return due + shortfallPenalty(ctx, due, cash, liquidationValue(ctx.state, ctx.me.id));
 }
 
+/** Value (landing value + salary) of moving each total 2..12 from `from` (index = total). */
+export function stepValues(ctx: Ctx, from: TileIndex, cash = ctx.me.cash): number[] {
+  const n = ctx.state.map.tiles.length;
+  const pay = salaryFor(ctx.state, ctx.me.id);
+  const out = Array.from({ length: 13 }, () => 0);
+  for (let s = 2; s <= 12; s++) {
+    const salary = from + s >= n ? pay : 0;
+    out[s] = landingValue(ctx, (from + s) % n, cash + salary) + salary;
+  }
+  return out;
+}
+
+const dot = (dist: number[], values: number[]): number =>
+  dist.reduce((sum, p, s) => (p === 0 ? sum : sum + p * (values[s] ?? 0)), 0);
+
 /** Expected landing value of one roll from `from` with the given distribution. */
 export function rollEV(ctx: Ctx, from: TileIndex, dist: number[], cash = ctx.me.cash): number {
-  const n = ctx.state.map.tiles.length;
-  let ev = 0;
-  for (let s = 2; s <= 12; s++) {
-    const p = dist[s] ?? 0;
-    if (p === 0) continue;
-    const salary = from + s >= n ? ctx.state.balance.salary : 0;
-    ev += p * (landingValue(ctx, (from + s) % n, cash + salary) + salary);
-  }
-  return ev;
+  return dot(dist, stepValues(ctx, from, cash));
 }
 
 // ───────────────────────────── Phase handlers ─────────────────────────────
@@ -253,13 +280,54 @@ function decideRoll(ctx: Ctx, legal: Action[]): Action | undefined {
   }
 
   if (rolls.length <= 1) return rolls[0] ?? bail;
-  if (level === "easy") return pickRandom(rolls, rng);
-  const strength = b.rollBiasStrength;
-  return argMax(
-    rolls,
-    (r) => rollEV(ctx, me.position, diceDistribution(r.bias, strength)) + (r.bias ? 0 : 1e-6),
-  );
+  return decideLuck(ctx, rolls) ?? rolls.find((r) => !r.bias) ?? rolls[0];
 }
+
+/**
+ * Whether (and how) to spend a luck charge. A charge is scarce, so the bot only spends it when the
+ * best bias beats the plain roll by more than the charge is worth keeping:
+ * - easy:   spends at random now and then (no planning).
+ * - normal: spends only on big swings — dodging a ruinous toll zone or reaching a winning tile.
+ * - hard:   same EV comparison, but the charge's keep-value shrinks as the game runs out of rounds
+ *           relative to the charges left, so it uses them all before the end.
+ * Never spent on the island (escaping only works with doubles, which no bias targets).
+ */
+function decideLuck(ctx: Ctx, rolls: ActionOf<"roll">[]): ActionOf<"roll"> | undefined {
+  const { state, me, level, rng } = ctx;
+  const biased = rolls.filter((r) => r.bias);
+  if (biased.length === 0 || me.islandTurns > 0) return undefined;
+  if (level === "easy") return rng() < 0.08 ? pickRandom(biased, rng) : undefined;
+  const strength = state.balance.rollBiasStrength;
+  const values = stepValues(ctx, me.position);
+  const plainEV = dot(diceDistribution(), values);
+  let best: ActionOf<"roll"> | undefined;
+  let bestEV = Number.NEGATIVE_INFINITY;
+  for (const r of biased) {
+    const ev = dot(diceDistribution(r.bias, strength), values);
+    if (ev > bestEV) {
+      best = r;
+      bestEV = ev;
+    }
+  }
+  const gain = bestEV - plainEV;
+  return best && gain > luckKeepValue(ctx) ? best : undefined;
+}
+
+/** Money value of keeping one luck charge for later (see decideLuck). */
+export function luckKeepValue(ctx: Ctx): number {
+  const { state, me, level } = ctx;
+  const start = state.balance.startingCash;
+  if (level === "normal") return LUCK_NORMAL_THRESHOLD * start;
+  const roundsLeft = Math.max(0, state.balance.turnLimit - state.round);
+  const charges = Math.max(1, me.luckCharges);
+  const pressure = Math.min(1, roundsLeft / (LUCK_HARD_ROUNDS_PER_CHARGE * charges));
+  return Math.max(0.01 * start, LUCK_HARD_THRESHOLD * start * pressure);
+}
+
+/** Tuned with the sim (docs/RULES.md "Phase 2 balance report"). */
+const LUCK_NORMAL_THRESHOLD = 0.2;
+const LUCK_HARD_THRESHOLD = 0.08;
+const LUCK_HARD_ROUNDS_PER_CHARGE = 6;
 
 function decideBuild(ctx: Ctx, phase: PhaseOf<"awaitBuild">, legal: Action[]): Action | undefined {
   const { state, me, level, rng } = ctx;
@@ -306,13 +374,15 @@ function decideBuild(ctx: Ctx, phase: PhaseOf<"awaitBuild">, legal: Action[]): A
     return cityTollAtLevel(state, tile, lvl) - tollOwnedNow;
   };
   const strategicMoney = delta ? (delta.selfGain + delta.blockGain) * ctx.unit : 0;
+  // Future tolls rise with late escalation; value the income at the average upcoming rate.
+  const late = futureTollFactor(state, 10) / Math.max(1e-9, futureTollFactor(state, 1));
   const pos = me.position;
   const skipScore = -nextRollRisk(ctx, pos, me.cash) - reservePenalty(ctx, me.cash);
   const score = (o: (typeof options)[number]): number => {
     const after = me.cash - o.cost;
     return (
       strategicMoney +
-      tollAfter(o.a.level) * visits * 0.5 -
+      tollAfter(o.a.level) * late * visits * 0.5 -
       nextRollRisk(ctx, pos, after, o.cost) -
       reservePenalty(ctx, after)
     );
@@ -372,7 +442,8 @@ function decideJet(ctx: Ctx, legal: Action[]): Action | undefined {
   const { state, me, level, rng } = ctx;
   const jets = legal.filter(ofType("jet"));
   if (jets.length === 0) return legal[0];
-  const salaryFor = (t: TileIndex): number => (t < me.position ? state.balance.salary : 0);
+  const pay = salaryFor(state, me.id);
+  const salaryAt = (t: TileIndex): number => (t < me.position ? pay : 0);
 
   if (level === "easy") {
     const safe = jets.filter((j) => tollFor(state, j.tile, me.id) <= 0.5 * me.cash);
@@ -380,8 +451,8 @@ function decideJet(ctx: Ctx, legal: Action[]): Action | undefined {
   }
   const base = diceDistribution();
   return argMax(jets, (j) => {
-    const cash = me.cash + salaryFor(j.tile);
-    let v = landingValue(ctx, j.tile, cash) + salaryFor(j.tile);
+    const cash = me.cash + salaryAt(j.tile);
+    let v = landingValue(ctx, j.tile, cash) + salaryAt(j.tile);
     if (level === "hard")
       v += 0.5 * rollEV(ctx, j.tile, base, cash) - 0.5 * nextRollRisk(ctx, j.tile, cash);
     return v;

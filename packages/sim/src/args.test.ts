@@ -12,6 +12,8 @@ describe("parseCliArgs", () => {
       maxSteps: DEFAULT_MAX_STEPS,
       json: false,
       rotate: undefined,
+      compare: false,
+      set: [],
       help: false,
     });
   });
@@ -43,6 +45,9 @@ describe("parseCliArgs", () => {
     });
     expect(parseCliArgs(["--rotate"]).rotate).toBe(true);
     expect(parseCliArgs(["-h"]).help).toBe(true);
+    expect(parseCliArgs(["--compare", "--set", "a=1", "--set", "2.b=2"])).toMatchObject({ compare: true, set: ["a=1", "2.b=2"] });
+    // In compare mode a 4-level list is fine even though the default is checked per player count.
+    expect(parseCliArgs(["--compare", "--players", "2", "--levels", "easy,normal,hard"]).compare).toBe(true);
   });
 
   it("rejects bad input", () => {

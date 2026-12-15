@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameState, PropertyState } from "@dd/engine";
+import { defaultBalance } from "@dd/content";
+import { testBalance } from "@dd/content/testing";
 import { makeFixture } from "../../dev/fixtures";
 import { detectThreats, newThreats } from "./threats";
 
@@ -9,9 +11,17 @@ function cityIndexes(state: GameState, group: string): number[] {
   return state.map.tiles.flatMap((t, i) => (t.kind === "city" && t.group === group ? [i] : []));
 }
 
+/** Classic rules (full side, 3 groups, no resort takeovers) from the frozen test balance. */
 function emptyState(): GameState {
   const base = makeFixture("roll");
-  return { ...base, properties: {} };
+  return { ...base, balance: testBalance, properties: {} };
+}
+
+/** Shipping Phase 2 rules (5 of 6 lots on a side, groups by city count, resort takeovers). */
+function phase2State(): GameState {
+  const base = makeFixture("roll");
+  const { byPlayerCount: _ignored, ...balance } = defaultBalance;
+  return { ...base, balance, properties: {} };
 }
 
 describe("detectThreats", () => {
@@ -62,6 +72,28 @@ describe("detectThreats", () => {
     for (const g of [groups[1]!, groups[2]!]) cityIndexes(s, g).forEach((t) => (props[t] = prop("p1")));
     const found = detectThreats({ ...s, properties: props }).find((x) => x.reason === "groupMonopoly");
     expect(found).toMatchObject({ playerId: "p1", missingTile: first[0], noun: "city" });
+  });
+
+  it("uses the shipping rules: 4 of 6 lots on a side is a line threat", () => {
+    const s = phase2State();
+    const line = Array.from({ length: s.map.sideLength - 1 }, (_, i) => i + 1).filter((i) =>
+      ["city", "resort"].includes(s.map.tiles[i]?.kind ?? ""),
+    );
+    const props: Record<number, PropertyState> = {};
+    line.slice(0, 4).forEach((t) => (props[t] = prop("p1")));
+    const t = detectThreats({ ...s, properties: props }).find((x) => x.reason === "lineMonopoly");
+    expect(t).toMatchObject({ playerId: "p1", noun: "tile" });
+    expect(line.slice(4)).toContain(t?.missingTile);
+  });
+
+  it("uses the shipping rules: a rival resort can still be taken over, so it is a threat", () => {
+    const s = phase2State();
+    const resorts = s.map.tiles.flatMap((t, i) => (t.kind === "resort" ? [i] : []));
+    const props: Record<number, PropertyState> = {};
+    resorts.slice(1).forEach((t) => (props[t] = prop("p2")));
+    props[resorts[0]!] = prop("p3");
+    const t = detectThreats({ ...s, properties: props }).find((x) => x.reason === "resortMonopoly" && x.playerId === "p2");
+    expect(t?.missingTile).toBe(resorts[0]);
   });
 
   it("returns no threats once the game is over", () => {

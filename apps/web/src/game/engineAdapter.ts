@@ -22,11 +22,9 @@ export const buildCost = (state: GameState, tile: TileIndex, fromLevel: number, 
   engine.buildCost(state, tile, fromLevel, toLevel);
 export const sideOf = (state: GameState, tile: TileIndex): number | null => engine.sideOf(state, tile);
 
+/** Price to take `tile` over right now, or null if it can't be (unowned, landmark, resort rules). */
 export function takeoverPrice(state: GameState, tile: TileIndex): number | null {
-  const prop = state.properties[tile];
-  const def = state.map.tiles[tile];
-  if (!prop || def?.kind !== "city" || prop.level >= state.balance.landmarkLevel) return null;
-  return Math.round(prop.value * state.balance.takeoverMultiplier);
+  return engine.canBeTakenOver(state, tile) ? engine.takeoverPrice(state, tile) : null;
 }
 
 // ─── Bots ───────────────────────────────────────────────────────────────────

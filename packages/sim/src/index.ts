@@ -54,9 +54,10 @@ export function runBatch(opts: BatchOptions): BatchResult {
   return { ...aggregate(results), results };
 }
 
-export { runMatch, seatLevels, DEFAULT_MAX_STEPS } from "./match";
+export { leaderSeat, runMatch, seatLevels, DEFAULT_MAX_STEPS } from "./match";
 export type { MatchOptions } from "./match";
-export { aggregate, median } from "./stats";
-export type { BatchStats, LevelStat, MatchEndReason, MatchResult, SeatStat } from "./stats";
+export { aggregate, ci95, leadChangesOf, median, percentile, rate, LEADER_CHECKPOINTS } from "./stats";
+export type { BatchStats, Distribution, LevelStat, MatchEndReason, MatchResult, Rate, SeatStat } from "./stats";
 export { parseCliArgs, type CliOptions } from "./args";
-export { formatReport } from "./format";
+export { formatComparison, formatReport } from "./format";
+export { applyOverrides } from "./overrides";

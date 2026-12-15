@@ -36,17 +36,42 @@ describe.skipIf(!engineReady())("runMatch on the real engine", () => {
         expect(r.finalNetWorths).toHaveLength(levels.length);
       }
     }
-  });
+  }, 60_000);
 
   it("is deterministic per seed", () => {
     const a = runMatch({ seed: 99, players: 4, levels: ["easy", "normal", "hard", "normal"] });
     const b = runMatch({ seed: 99, players: 4, levels: ["easy", "normal", "hard", "normal"] });
     expect(a).toEqual(b);
-  });
+  }, 60_000);
 
   it("aggregates a small real batch with no stuck games", () => {
     const batch = runBatch({ games: 20, players: 4, seed: 1 });
     expect(batch.games).toBe(20);
     expect(batch.maxStepsHit).toBe(0);
-  });
+  }, 60_000);
+
+  it("records Phase 2 metrics consistent with the game", () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = runMatch({ seed, players: 4 });
+      expect(r.turns).toBeGreaterThanOrEqual(r.rounds);
+      // One leader per round boundary crossed (the final round is covered by the winner).
+      expect(r.leaders.length).toBe(r.rounds - 1);
+      expect(r.leaders.every((s) => s >= 0 && s < 4)).toBe(true);
+      // Each player has defaultBalance.luckCharges charges at most.
+      expect(r.luckUsed).toBeLessThanOrEqual(4 * (defaultBalance.luckCharges ?? 0));
+      expect(r.landmarks).toBeGreaterThanOrEqual(0);
+      expect(r.takeovers).toBeGreaterThanOrEqual(0);
+    }
+  }, 60_000);
+
+  it("the shipping balance merges per-player-count overrides", () => {
+    const players = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: "#000", isBot: true }));
+    for (const n of [2, 3, 4] as const) {
+      const s = createGame({ seed: 1, map: sunnyMetro, balance: defaultBalance, fortuneDeck, players: players(n) });
+      const bonus = defaultBalance.byPlayerCount?.[n]?.seatCashBonus ?? defaultBalance.seatCashBonus ?? 0;
+      expect(s.players[1]!.cash - s.players[0]!.cash).toBe(bonus);
+      expect(s.players[0]!.luckCharges).toBe(defaultBalance.luckCharges);
+    }
+  }, 60_000);
 });

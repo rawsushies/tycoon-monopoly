@@ -101,6 +101,23 @@ export interface BalanceConfig {
   underdogSalaryMultiplier?: number;
   /** Landing exactly on start also grants a free one-level upgrade on one of your cities (max level 3). */
   startLandingFreeUpgrade?: boolean;
+  /**
+   * Line monopoly counts only the cities of a side (resorts excluded), so a rival resort no longer
+   * blocks the side. Absent/false = Phase 1 rule (every city and resort on the side).
+   */
+  lineMonopolyCitiesOnly?: boolean;
+  /**
+   * Line monopoly needs at least this many of the side's line tiles (see `lineMonopolyCitiesOnly`).
+   * Absent = all of them. E.g. 5 with resorts counted = "5 of the 6 lots on a side".
+   */
+  lineMonopolyMinTiles?: number;
+  /**
+   * Group monopoly also wins when the player's complete colour groups hold at least this many
+   * cities in total (e.g. 6 = two 3-city groups). Absent = only `groupMonopolyCount` applies.
+   */
+  groupMonopolyMinCities?: number;
+  /** Resorts can be taken over for `resortTakeoverMultiplier × value`. Absent = resorts can't be taken over. */
+  resortTakeoverMultiplier?: number;
   /** Per-player-count overrides, merged over the base config by `createGame`. */
   byPlayerCount?: Partial<Record<2 | 3 | 4, Partial<Omit<BalanceConfig, "byPlayerCount">>>>;
 }
