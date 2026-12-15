@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useGameAudio } from "./audio/useGameAudio";
 import { GameScreen } from "./components/GameScreen";
 import { SetupScreen } from "./components/SetupScreen";
 import { TitleScreen } from "./components/TitleScreen";
@@ -15,6 +16,7 @@ declare global {
 
 export function App() {
   const screen = useGameStore((s) => s.screen);
+  useGameAudio();
 
   useEffect(() => {
     const variant = new URLSearchParams(window.location.search).get("fixture");
