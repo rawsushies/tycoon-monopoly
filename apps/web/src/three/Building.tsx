@@ -1,7 +1,13 @@
-import { RoundedBox } from "@react-three/drei";
+import { useRef } from "react";
+import { Outlines, Sparkles } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import type { Group, MeshToonMaterial } from "three";
 import { PALETTE, shade, tint } from "./palette";
+import { RBox } from "./RBox";
+import { worldTime } from "./Sea";
+import { TOON_RAMP } from "./toon";
 import { Toy } from "./Toy";
-import { usePop } from "./usePop";
+import { OUTLINE_PX, useQuality } from "./quality";
 
 interface BuildingProps {
   level: number;
@@ -9,10 +15,24 @@ interface BuildingProps {
   animate: boolean;
 }
 
-function Flag({ color }: { color: string }) {
+function Outline({ color, on }: { color: string; on: boolean }) {
+  return on ? <Outlines thickness={OUTLINE_PX} color={shade(color, 0.45)} /> : null;
+}
+
+/** Fluttering pennant on a pole (the "lot claimed" marker). */
+function Flag({ color, animate, outline }: { color: string; animate: boolean; outline: boolean }) {
+  const cloth = useRef<Group>(null);
+  const seed = useRef(Math.random() * 10);
+  useFrame(({ clock }) => {
+    const c = cloth.current;
+    if (!c || !animate) return;
+    const t = clock.elapsedTime * 5 + seed.current;
+    c.rotation.y = Math.sin(t) * 0.25;
+    c.scale.set(1 + Math.sin(t * 1.7) * 0.06, 1, 1);
+  });
   return (
     <group position={[0.12, 0, 0]}>
-      <mesh position={[0, 0.2, 0]} castShadow>
+      <mesh position={[0, 0.2, 0]}>
         <cylinderGeometry args={[0.018, 0.022, 0.4, 8]} />
         <Toy color={PALETTE.white} />
       </mesh>
@@ -20,9 +40,12 @@ function Flag({ color }: { color: string }) {
         <sphereGeometry args={[0.035, 12, 12]} />
         <Toy color={PALETTE.gold} />
       </mesh>
-      <RoundedBox args={[0.2, 0.13, 0.025]} radius={0.012} position={[-0.11, 0.32, 0]} castShadow>
-        <Toy color={color} />
-      </RoundedBox>
+      <group ref={cloth} position={[0, 0.32, 0]}>
+        <RBox args={[0.2, 0.13, 0.025]} radius={0.012} position={[-0.11, 0, 0]}>
+          <Toy color={color} />
+          <Outline color={color} on={outline} />
+        </RBox>
+      </group>
       <mesh position={[0, 0.02, 0]}>
         <cylinderGeometry args={[0.06, 0.07, 0.04, 16]} />
         <Toy color={tint(color, 0.5)} />
@@ -31,115 +54,227 @@ function Flag({ color }: { color: string }) {
   );
 }
 
-function Windows({ rows, y0, gap, width, depth }: { rows: number; y0: number; gap: number; width: number; depth: number }) {
+/** Window strips that twinkle on and off and glow warmer as the match heads into dusk. */
+function Windows({ rows, y0, gap, width, depth, animate }: { rows: number; y0: number; gap: number; width: number; depth: number; animate: boolean }) {
+  const mats = useRef<(MeshToonMaterial | null)[]>([]);
+  const seed = useRef(Math.random() * 100);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const d = worldTime.dusk;
+    mats.current.forEach((m, i) => {
+      if (!m) return;
+      // Each window flickers on its own slow rhythm; at dusk they're mostly lit and warm.
+      const k = animate ? Math.sin(t * (0.5 + i * 0.13) + seed.current + i * 2.1) : 1;
+      const on = k > -0.55 + d * 0.5 ? 1 : 0.15;
+      m.emissiveIntensity = (0.2 + d * 0.9) * on;
+      m.emissive.setRGB(0.56 + d * 0.44, 0.83 - d * 0.05, 1 - d * 0.55);
+    });
+  });
   return (
     <>
       {Array.from({ length: rows }, (_, i) => (
-        <RoundedBox key={i} args={[width, 0.06, 0.02]} radius={0.01} position={[0, y0 + i * gap, depth]}>
-          <Toy color={PALETTE.window} emissive={PALETTE.window} glow={0.25} />
-        </RoundedBox>
+        <RBox key={i} args={[width, 0.06, 0.02]} radius={0.01} position={[0, y0 + i * gap, depth]}>
+          <meshToonMaterial
+            ref={(m) => {
+              mats.current[i] = m;
+            }}
+            color={PALETTE.window}
+            emissive={PALETTE.window}
+            emissiveIntensity={0.25}
+            gradientMap={TOON_RAMP}
+          />
+        </RBox>
       ))}
     </>
   );
 }
 
-function Outpost({ color }: { color: string }) {
+function Outpost({ color, outline }: { color: string; outline: boolean }) {
   return (
     <group>
-      <RoundedBox args={[0.32, 0.24, 0.3]} radius={0.05} position={[0, 0.12, 0]} castShadow>
+      <RBox args={[0.32, 0.24, 0.3]} radius={0.05} position={[0, 0.12, 0]} castShadow>
         <Toy color={PALETTE.wall} />
-      </RoundedBox>
+        <Outline color="#c9a98a" on={outline} />
+      </RBox>
       <mesh position={[0, 0.33, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
         <coneGeometry args={[0.27, 0.2, 4]} />
         <Toy color={color} />
+        <Outline color={color} on={outline} />
       </mesh>
-      <RoundedBox args={[0.09, 0.13, 0.02]} radius={0.02} position={[0, 0.07, 0.155]}>
+      <RBox args={[0.09, 0.13, 0.02]} radius={0.02} position={[0, 0.07, 0.155]}>
         <Toy color={shade(color, 0.25)} />
-      </RoundedBox>
+      </RBox>
     </group>
   );
 }
 
-function Villa({ color }: { color: string }) {
+function Villa({ color, outline, animate }: { color: string; outline: boolean; animate: boolean }) {
+  const smoke = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const g = smoke.current;
+    if (!g) return;
+    g.visible = animate;
+    g.children.forEach((c, i) => {
+      const k = (clock.elapsedTime * 0.5 + i / 3) % 1;
+      c.position.set(0.14 + k * 0.08, 0.56 + k * 0.35, -0.04);
+      c.scale.setScalar(0.03 + k * 0.05 * (1 - k) * 4);
+    });
+  });
   return (
     <group>
-      <RoundedBox args={[0.46, 0.28, 0.32]} radius={0.06} position={[0, 0.14, 0]} castShadow>
+      <RBox args={[0.46, 0.28, 0.32]} radius={0.06} position={[0, 0.14, 0]} castShadow>
         <Toy color={PALETTE.wall} />
-      </RoundedBox>
+        <Outline color="#c9a98a" on={outline} />
+      </RBox>
       <mesh position={[0, 0.36, 0]} rotation={[0, 0, Math.PI / 2]} scale={[1, 1, 1.25]} castShadow>
         <cylinderGeometry args={[0.16, 0.16, 0.52, 3]} />
         <Toy color={color} />
+        <Outline color={color} on={outline} />
       </mesh>
-      <RoundedBox args={[0.06, 0.14, 0.06]} radius={0.02} position={[0.14, 0.46, -0.04]} castShadow>
+      <RBox args={[0.06, 0.14, 0.06]} radius={0.02} position={[0.14, 0.46, -0.04]}>
         <Toy color={shade(color, 0.2)} />
-      </RoundedBox>
-      <RoundedBox args={[0.1, 0.14, 0.02]} radius={0.02} position={[0, 0.08, 0.165]}>
+      </RBox>
+      <group ref={smoke}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i}>
+            <sphereGeometry args={[1, 8, 6]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0.75} />
+          </mesh>
+        ))}
+      </group>
+      <RBox args={[0.1, 0.14, 0.02]} radius={0.02} position={[0, 0.08, 0.165]}>
         <Toy color={shade(color, 0.25)} />
-      </RoundedBox>
-      <RoundedBox args={[0.08, 0.07, 0.02]} radius={0.015} position={[-0.14, 0.17, 0.165]}>
-        <Toy color={PALETTE.window} />
-      </RoundedBox>
-      <RoundedBox args={[0.08, 0.07, 0.02]} radius={0.015} position={[0.14, 0.17, 0.165]}>
-        <Toy color={PALETTE.window} />
-      </RoundedBox>
+      </RBox>
+      <group position={[0.14, 0, 0]}>
+        <Windows rows={1} y0={0.17} gap={0} width={0.08} depth={0.165} animate={animate} />
+      </group>
+      <group position={[-0.14, 0, 0]}>
+        <Windows rows={1} y0={0.17} gap={0} width={0.08} depth={0.165} animate={animate} />
+      </group>
     </group>
   );
 }
 
-function Tower({ color }: { color: string }) {
+function Tower({ color, outline, animate }: { color: string; outline: boolean; animate: boolean }) {
+  const beacon = useRef<MeshToonMaterial>(null);
+  useFrame(({ clock }) => {
+    if (beacon.current) beacon.current.emissiveIntensity = animate ? 0.4 + Math.max(0, Math.sin(clock.elapsedTime * 3)) * 0.9 : 0.6;
+  });
   return (
     <group>
-      <RoundedBox args={[0.34, 0.66, 0.34]} radius={0.07} position={[0, 0.33, 0]} castShadow>
+      <RBox args={[0.34, 0.66, 0.34]} radius={0.07} position={[0, 0.33, 0]} castShadow>
         <Toy color={tint(color, 0.55)} />
-      </RoundedBox>
-      <Windows rows={4} y0={0.16} gap={0.13} width={0.22} depth={0.172} />
-      <RoundedBox args={[0.38, 0.08, 0.38]} radius={0.035} position={[0, 0.69, 0]} castShadow>
+        <Outline color={color} on={outline} />
+      </RBox>
+      <Windows rows={4} y0={0.16} gap={0.13} width={0.22} depth={0.172} animate={animate} />
+      <RBox args={[0.38, 0.08, 0.38]} radius={0.035} position={[0, 0.69, 0]}>
         <Toy color={color} />
-      </RoundedBox>
+      </RBox>
       <mesh position={[0, 0.78, 0]}>
         <cylinderGeometry args={[0.012, 0.012, 0.14, 6]} />
         <Toy color={PALETTE.white} />
       </mesh>
       <mesh position={[0, 0.86, 0]}>
         <sphereGeometry args={[0.03, 10, 10]} />
-        <Toy color={PALETTE.pink} emissive={PALETTE.pink} glow={0.6} />
+        <meshToonMaterial ref={beacon} color={PALETTE.pink} emissive={PALETTE.pink} emissiveIntensity={0.6} gradientMap={TOON_RAMP} />
       </mesh>
     </group>
   );
 }
 
-function Landmark({ color }: { color: string }) {
+/** The top level: gold dome, a spinning crown jewel and a halo of sparkles. */
+function Landmark({ color, outline, animate, sparkles }: { color: string; outline: boolean; animate: boolean; sparkles: boolean }) {
+  const crown = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const c = crown.current;
+    if (!c) return;
+    const t = clock.elapsedTime;
+    c.rotation.y = animate ? t * 1.4 : 0.4;
+    c.position.y = 1.0 + (animate ? Math.sin(t * 2.2) * 0.04 : 0);
+  });
   return (
     <group>
-      <RoundedBox args={[0.5, 0.16, 0.5]} radius={0.06} position={[0, 0.08, 0]} castShadow>
+      <RBox args={[0.5, 0.16, 0.5]} radius={0.06} position={[0, 0.08, 0]} castShadow>
         <Toy color={color} />
-      </RoundedBox>
-      <RoundedBox args={[0.32, 0.6, 0.32]} radius={0.08} position={[0, 0.46, 0]} castShadow>
+        <Outline color={color} on={outline} />
+      </RBox>
+      <RBox args={[0.32, 0.6, 0.32]} radius={0.08} position={[0, 0.46, 0]} castShadow>
         <Toy color={PALETTE.wall} />
-      </RoundedBox>
-      <Windows rows={3} y0={0.3} gap={0.14} width={0.2} depth={0.162} />
+        <Outline color="#c9a98a" on={outline} />
+      </RBox>
+      <Windows rows={3} y0={0.3} gap={0.14} width={0.2} depth={0.162} animate={animate} />
       <mesh position={[0, 0.76, 0]} castShadow>
         <sphereGeometry args={[0.17, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <meshStandardMaterial color={PALETTE.gold} roughness={0.25} metalness={0.45} />
       </mesh>
-      <mesh position={[0, 1.0, 0]} rotation={[0, 0, Math.PI / 4]}>
-        <octahedronGeometry args={[0.07]} />
-        <meshStandardMaterial color={PALETTE.gold} emissive={PALETTE.goldDeep} emissiveIntensity={0.6} roughness={0.3} />
-      </mesh>
+      <group ref={crown} position={[0, 1.0, 0]}>
+        <mesh>
+          <cylinderGeometry args={[0.09, 0.07, 0.07, 10, 1, true]} />
+          <meshStandardMaterial color={PALETTE.gold} emissive={PALETTE.goldDeep} emissiveIntensity={0.4} roughness={0.3} metalness={0.4} side={2} />
+        </mesh>
+        {Array.from({ length: 5 }, (_, i) => {
+          const a = (i / 5) * Math.PI * 2;
+          return (
+            <mesh key={i} position={[Math.cos(a) * 0.085, 0.06, Math.sin(a) * 0.085]}>
+              <coneGeometry args={[0.025, 0.06, 6]} />
+              <meshStandardMaterial color={PALETTE.gold} emissive={PALETTE.goldDeep} emissiveIntensity={0.4} roughness={0.3} />
+            </mesh>
+          );
+        })}
+        <mesh position={[0, 0.1, 0]} rotation={[0, 0, Math.PI / 4]}>
+          <octahedronGeometry args={[0.045]} />
+          <meshStandardMaterial color="#ff8fb1" emissive="#ff5f8f" emissiveIntensity={0.7} roughness={0.2} />
+        </mesh>
+      </group>
+      {sparkles && <Sparkles count={10} scale={[0.7, 0.9, 0.7]} position={[0, 0.95, 0]} size={3.5} speed={animate ? 0.5 : 0} color="#fff1a8" />}
     </group>
   );
 }
 
-/** Chunky toy building for a property level, in the owner's colour. Pops when it changes. */
+/**
+ * Chunky toy building for a property level, in the owner's colour. Pops when the level
+ * changes; flips round with a squash when the owner changes (takeover).
+ */
 export function Building({ level, color, animate }: BuildingProps) {
-  const ref = usePop(`${level}-${color}`, animate);
+  const tier = useQuality((s) => s.tier);
+  const ref = useRef<Group>(null);
+  const state = useRef({ level, color, start: -1, flip: false });
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g) return;
+    const st = state.current;
+    if (st.level !== level || st.color !== color) {
+      st.flip = st.color !== color && st.level === level;
+      st.level = level;
+      st.color = color;
+      st.start = animate ? clock.elapsedTime : -1;
+    }
+    if (st.start < 0) {
+      g.scale.setScalar(1);
+      g.rotation.y = 0;
+      return;
+    }
+    const dur = st.flip ? 0.8 : 0.6;
+    const t = (clock.elapsedTime - st.start) / dur;
+    if (t >= 1) {
+      st.start = -1;
+      g.scale.setScalar(1);
+      g.rotation.y = 0;
+      return;
+    }
+    // Overshooting elastic ease-out (plus a full spin on takeover).
+    const s = 1 - Math.cos(t * Math.PI * 3.5) * Math.exp(-t * 5.5);
+    g.scale.set(1 + (s - 1) * 0.6, s, 1 + (s - 1) * 0.6);
+    g.rotation.y = st.flip ? (1 - Math.pow(1 - Math.min(1, t * 1.6), 3)) * Math.PI * 2 : 0;
+  });
+  const outline = tier >= 2;
   return (
     <group ref={ref}>
-      {level <= 0 && <Flag color={color} />}
-      {level === 1 && <Outpost color={color} />}
-      {level === 2 && <Villa color={color} />}
-      {level === 3 && <Tower color={color} />}
-      {level >= 4 && <Landmark color={color} />}
+      {level <= 0 && <Flag color={color} animate={animate} outline={outline} />}
+      {level === 1 && <Outpost color={color} outline={outline} />}
+      {level === 2 && <Villa color={color} outline={outline} animate={animate && tier > 0} />}
+      {level === 3 && <Tower color={color} outline={outline} animate={animate} />}
+      {level >= 4 && <Landmark color={color} outline={outline} animate={animate} sparkles={tier > 0} />}
     </group>
   );
 }

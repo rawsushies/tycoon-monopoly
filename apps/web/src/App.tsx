@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { AudioControls } from "./audio/AudioControls";
 import { useGameAudio } from "./audio/useGameAudio";
 import { GameScreen } from "./components/GameScreen";
 import { SetupScreen } from "./components/SetupScreen";
@@ -30,6 +31,6 @@ export function App() {
   }, []);
 
   if (screen === "setup") return <SetupScreen />;
-  if (screen === "game") return <GameScreen />;
+  if (screen === "game") return <GameScreen audioControls={<AudioControls />} />;
   return <TitleScreen />;
 }

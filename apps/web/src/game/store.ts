@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { Action, GameState } from "@dd/engine";
 import { applyAction, createMatch } from "./engineAdapter";
 import { describeEvent, type LogEntry } from "./describe";
-import { fxForEvent, type Fx, type Toast } from "./fx";
+import { emitBeatShown, fxForEvent, type Fx, type Toast } from "./fx";
 import { loadSetup, playersFromSetup, resolveSeed, saveSetup, type MatchSetup } from "./setup";
 import { applyBeat, beatDuration, planBeats, viewFromState, type Beat, type BoardView, type Speed } from "./view";
 
@@ -57,6 +57,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
   const present = (beat: Beat, state: GameState, view: BoardView) => {
     if (beat.kind !== "event") return;
     const event = beat.event;
+    emitBeatShown(event, view);
     const text = describeEvent(event, state);
     const actor = "playerId" in event ? event.playerId : event.type === "tollPaid" ? event.from : null;
     const color = state.players.find((p) => p.id === actor)?.color ?? "#8a7fb0";

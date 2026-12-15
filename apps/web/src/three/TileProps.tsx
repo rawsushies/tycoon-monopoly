@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { RoundedBox, Sparkles } from "@react-three/drei";
+import { Sparkles } from "@react-three/drei";
+import { RBox } from "./RBox";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import type { TileKind } from "@dd/engine";
@@ -22,7 +23,7 @@ function PaydayCoins({ motion }: { motion: boolean }) {
   return (
     <group>
       {[0, 1, 2].map((i) => (
-        <mesh key={i} position={[-0.17, 0.03 + i * 0.05, 0.02]} castShadow>
+        <mesh key={i} position={[-0.17, 0.03 + i * 0.05, 0.02]}>
           <cylinderGeometry args={[0.1, 0.1, 0.045, 20]} />
           <Toy color={i % 2 ? PALETTE.goldDeep : PALETTE.gold} />
         </mesh>
@@ -43,14 +44,25 @@ function PaydayCoins({ motion }: { motion: boolean }) {
 
 function GiftBox({ motion }: { motion: boolean }) {
   const ref = useIdle(0.6, 0.04, motion);
+  const lid = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const l = lid.current;
+    if (!l || !motion) return;
+    // Every few seconds the lid peeks open with a wobble.
+    const k = (clock.elapsedTime % 4.5) / 0.6;
+    const up = k < 1 ? Math.sin(k * Math.PI) : 0;
+    l.position.y = up * 0.12;
+    l.rotation.z = up * 0.25 * Math.sin(k * 20);
+  });
   return (
     <group ref={ref}>
-      <RoundedBox args={[0.32, 0.26, 0.32]} radius={0.05} position={[0, 0.15, 0]} castShadow>
+      <RBox args={[0.32, 0.26, 0.32]} radius={0.05} position={[0, 0.15, 0]} castShadow>
         <Toy color="#b78cff" />
-      </RoundedBox>
-      <RoundedBox args={[0.34, 0.07, 0.34]} radius={0.03} position={[0, 0.3, 0]} castShadow>
+      </RBox>
+      <group ref={lid}>
+      <RBox args={[0.34, 0.07, 0.34]} radius={0.03} position={[0, 0.3, 0]}>
         <Toy color="#9b6bff" />
-      </RoundedBox>
+      </RBox>
       <mesh position={[0, 0.17, 0]}>
         <boxGeometry args={[0.06, 0.3, 0.335]} />
         <Toy color={PALETTE.gold} />
@@ -65,13 +77,25 @@ function GiftBox({ motion }: { motion: boolean }) {
           <Toy color={PALETTE.gold} />
         </mesh>
       ))}
+      </group>
     </group>
   );
 }
 
-function Piggy() {
+function Piggy({ motion }: { motion: boolean }) {
+  const ref = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g || !motion) return;
+    const t = clock.elapsedTime;
+    // Waddle side to side, with a happy little hop now and then.
+    g.rotation.z = Math.sin(t * 5) * 0.08;
+    g.rotation.y = Math.sin(t * 0.8) * 0.35;
+    const k = (t % 3.2) / 0.35;
+    g.position.y = 0.02 + (k < 1 ? Math.sin(k * Math.PI) * 0.07 : 0);
+  });
   return (
-    <group position={[0, 0.02, 0]}>
+    <group ref={ref} position={[0, 0.02, 0]}>
       <mesh position={[0, 0.2, 0]} scale={[1.15, 0.95, 0.9]} castShadow>
         <sphereGeometry args={[0.17, 24, 18]} />
         <Toy color="#ffa8c5" />
@@ -118,7 +142,7 @@ function PalmIsland({ motion }: { motion: boolean }) {
         <Toy color={PALETTE.sand} />
       </mesh>
       {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} position={[0.02 * i, 0.12 + i * 0.1, 0]} rotation={[0, 0, -0.12 * i]} castShadow>
+        <mesh key={i} position={[0.02 * i, 0.12 + i * 0.1, 0]} rotation={[0, 0, -0.12 * i]}>
           <cylinderGeometry args={[0.035, 0.045, 0.11, 10]} />
           <Toy color={i % 2 ? "#c98d5c" : "#b97a4b"} />
         </mesh>
@@ -144,8 +168,18 @@ function Plane({ motion }: { motion: boolean }) {
   const prop = useRef<Group>(null);
   useFrame(({ clock }) => {
     if (!motion) return;
-    if (ref.current) ref.current.position.y = 0.34 + Math.sin(clock.elapsedTime * 1.8) * 0.05;
-    if (prop.current) prop.current.rotation.z = clock.elapsedTime * 18;
+    const t = clock.elapsedTime;
+    const g = ref.current;
+    if (g) {
+      // Taxi back and forth across the apron, banking into the turns, with a short hop.
+      const u = t * 0.55;
+      const vx = Math.cos(u);
+      g.position.x = Math.sin(u) * 0.16;
+      g.position.y = 0.3 + Math.max(0, Math.sin(u * 2)) * 0.12 + Math.sin(t * 1.8) * 0.02;
+      g.rotation.y = Math.atan2(vx, 0.45);
+      g.rotation.z = -vx * 0.12 * Math.sign(Math.sin(u));
+    }
+    if (prop.current) prop.current.rotation.z = t * 18;
   });
   return (
     <group ref={ref} position={[0, 0.34, 0]} rotation={[0, -0.5, 0.08]}>
@@ -153,23 +187,23 @@ function Plane({ motion }: { motion: boolean }) {
         <capsuleGeometry args={[0.09, 0.26, 8, 16]} />
         <Toy color={PALETTE.white} />
       </mesh>
-      <RoundedBox args={[0.56, 0.035, 0.13]} radius={0.015} position={[0, -0.01, 0]} castShadow>
+      <RBox args={[0.56, 0.035, 0.13]} radius={0.015} position={[0, -0.01, 0]}>
         <Toy color="#5cc2ff" />
-      </RoundedBox>
-      <RoundedBox args={[0.2, 0.03, 0.07]} radius={0.012} position={[0, 0.02, -0.2]}>
+      </RBox>
+      <RBox args={[0.2, 0.03, 0.07]} radius={0.012} position={[0, 0.02, -0.2]}>
         <Toy color="#5cc2ff" />
-      </RoundedBox>
-      <RoundedBox args={[0.03, 0.12, 0.08]} radius={0.012} position={[0, 0.08, -0.2]}>
+      </RBox>
+      <RBox args={[0.03, 0.12, 0.08]} radius={0.012} position={[0, 0.08, -0.2]}>
         <Toy color="#ff7b9c" />
-      </RoundedBox>
+      </RBox>
       <mesh position={[0, 0.03, 0.15]}>
         <sphereGeometry args={[0.05, 12, 10]} />
         <Toy color={PALETTE.window} />
       </mesh>
       <group ref={prop} position={[0, 0, 0.23]}>
-        <RoundedBox args={[0.2, 0.03, 0.015]} radius={0.007}>
+        <RBox args={[0.2, 0.03, 0.015]} radius={0.007}>
           <Toy color={PALETTE.ink} />
-        </RoundedBox>
+        </RBox>
       </group>
     </group>
   );
@@ -201,9 +235,9 @@ function DiscoBall({ motion }: { motion: boolean }) {
 function BeachUmbrella() {
   return (
     <group position={[0.05, 0, 0]}>
-      <RoundedBox args={[0.3, 0.05, 0.2]} radius={0.02} position={[-0.08, 0.025, 0.04]}>
+      <RBox args={[0.3, 0.05, 0.2]} radius={0.02} position={[-0.08, 0.025, 0.04]}>
         <Toy color="#7fdcf0" emissive="#7fdcf0" glow={0.15} />
-      </RoundedBox>
+      </RBox>
       <mesh position={[0.07, 0.2, -0.04]}>
         <cylinderGeometry args={[0.014, 0.014, 0.4, 8]} />
         <Toy color={PALETTE.white} />
@@ -228,7 +262,7 @@ export function TileProp({ kind, motion }: { kind: TileKind; motion: boolean }) 
     case "fortune":
       return <GiftBox motion={motion} />;
     case "tax":
-      return <Piggy />;
+      return <Piggy motion={motion} />;
     case "island":
       return <PalmIsland motion={motion} />;
     case "jetport":

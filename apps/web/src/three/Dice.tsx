@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { RoundedBox } from "@react-three/drei";
+import { RBox } from "./RBox";
 import { useFrame } from "@react-three/fiber";
-import { Euler, type Group } from "three";
+import { Euler, InstancedMesh, Matrix4, type Group } from "three";
 import { PALETTE } from "./palette";
 
 const SIZE = 0.62;
@@ -44,6 +44,40 @@ function upRotation(value: number): [number, number, number] {
     default:
       return [0, 0, 0];
   }
+}
+
+interface Pip {
+  key: string;
+  face: (typeof FACES)[number];
+  u: number;
+  v: number;
+  red: boolean;
+}
+
+/** All pips of one colour on a die in a single instanced draw call. */
+function Pips({ pips, red }: { pips: Pip[]; red: boolean }) {
+  const ref = useRef<InstancedMesh>(null);
+  const mine = useMemo(() => pips.filter((p) => p.red === red), [pips, red]);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const face = new Matrix4();
+    const local = new Matrix4();
+    const e = new Euler();
+    mine.forEach((p, i) => {
+      face.makeRotationFromEuler(e.set(...p.face.rot)).setPosition(...p.face.pos);
+      const r = red ? 0.09 : 0.055;
+      local.makeScale(r, r, 1).setPosition(p.u, p.v, 0.001);
+      mesh.setMatrixAt(i, face.multiply(local));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [mine, red]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, mine.length]} frustumCulled={false}>
+      <circleGeometry args={[1, 20]} />
+      <meshStandardMaterial color={red ? "#ff4f7b" : PALETTE.ink} roughness={0.4} />
+    </instancedMesh>
+  );
 }
 
 function Die({ value, rollId, x, motion, durationS, delay }: { value: number; rollId: number; x: number; motion: boolean; durationS: number; delay: number }) {
@@ -89,17 +123,11 @@ function Die({ value, rollId, x, motion, durationS, delay }: { value: number; ro
   return (
     <group ref={outer} position={[x, SIZE / 2, 0]}>
       <group ref={inner}>
-        <RoundedBox args={[SIZE, SIZE, SIZE]} radius={0.13} smoothness={4} castShadow>
+        <RBox args={[SIZE, SIZE, SIZE]} radius={0.13} smoothness={4} castShadow>
           <meshStandardMaterial color={PALETTE.white} roughness={0.35} />
-        </RoundedBox>
-        {pips.map(({ key, face, u, v, red }) => (
-          <group key={key} position={face.pos} rotation={face.rot}>
-            <mesh position={[u, v, 0.001]}>
-              <circleGeometry args={[red ? 0.09 : 0.055, 20]} />
-              <meshStandardMaterial color={red ? "#ff4f7b" : PALETTE.ink} roughness={0.4} />
-            </mesh>
-          </group>
-        ))}
+        </RBox>
+        <Pips pips={pips} red={false} />
+        <Pips pips={pips} red />
       </group>
     </group>
   );

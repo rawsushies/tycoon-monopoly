@@ -15,12 +15,21 @@
   --sky: #3fa9ff;
   --grape: #a76bff;
   --danger: #ff5a5a;
+  /* Pastel soft tints (card washes, chips, hover states) */
+  --pink-soft: #ffe3ec;
+  --mint-soft: #dcf7ea;
+  --sky-soft: #def0ff;
+  --gold-soft: #fff3c8;
+  --grape-soft: #efe5ff;
+  --ink-wash: #fbf8ff;
   --radius-lg: 24px;
   --radius: 16px;
   --radius-sm: 12px;
   --shadow: 0 10px 30px -12px rgba(74, 59, 107, 0.35), 0 2px 6px rgba(74, 59, 107, 0.08);
   --shadow-sm: 0 4px 14px -6px rgba(74, 59, 107, 0.3);
   --dur-fast: 120ms;
+  --dur-slow: 420ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 220ms;
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: light;
@@ -57,6 +66,10 @@ select {
 :focus-visible {
   outline: 3px solid var(--sky);
   outline-offset: 3px;
+  border-radius: inherit;
+}
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 /* Chunky candy buttons with a pressable bottom edge. */
@@ -88,7 +101,7 @@ select {
   transform: translateY(-1px);
 }
 .btn:active:not(:disabled) {
-  transform: translateY(4px);
+  transform: translateY(4px) scale(1.02, 0.95);
   box-shadow: 0 1px 0 var(--btn-edge), 0 4px 8px -6px rgba(74, 59, 107, 0.45);
 }
 .btn:disabled {
@@ -174,6 +187,16 @@ select {
   *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
     transition-duration: 1ms !important;
+  }
+  .btn:hover:not(:disabled),
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+  /* Decorative loops would freeze mid-air: hide them instead. */
+  .confetti,
+  .dots {
+    display: none;
   }
 }

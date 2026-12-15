@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useGameStore } from "../game/store";
 import type { Speed } from "../game/view";
 
@@ -8,7 +8,15 @@ const SPEEDS: { id: Speed; label: string }[] = [
   { id: "skip", label: "Skip" },
 ];
 
-export function TopBar() {
+export interface TopBarProps {
+  /**
+   * Slot for the audio controls (mute / volume). Rendered inside the top bar, left of the
+   * speed switch. Pass `<AudioControls />` from the screen that owns audio.
+   */
+  audioSlot?: ReactNode;
+}
+
+export function TopBar({ audioSlot }: TopBarProps = {}) {
   const round = useGameStore((s) => s.game?.round ?? 1);
   const limit = useGameStore((s) => s.game?.balance.turnLimit ?? 30);
   const speed = useGameStore((s) => s.speed);
@@ -23,6 +31,11 @@ export function TopBar() {
         Round <strong>{Math.min(round, limit)}</strong>/{limit}
       </div>
       <div className="topbar__right">
+        {audioSlot ? (
+          <div className="topbar__slot" data-testid="audio-slot">
+            {audioSlot}
+          </div>
+        ) : null}
         <div className="speed" role="radiogroup" aria-label="Animation speed">
           {SPEEDS.map((s) => (
             <button

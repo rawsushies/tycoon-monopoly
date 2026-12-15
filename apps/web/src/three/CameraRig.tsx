@@ -1,15 +1,29 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { OrbitControls } from "@react-three/drei";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Vector3 } from "three";
+import { useGameStore } from "../game/store";
+import { cameraFx, nowS, tokenRegistry } from "./quality";
 
+const _goal = new Vector3();
+const _tok = new Vector3();
+const _delta = new Vector3();
+const _offset = new Vector3();
+
+interface Controls {
+  target: Vector3;
+}
 
 /**
  * Frames the board for the current aspect ratio (phones get pulled back so the whole
- * ring fits between the HUD bars) and allows a gentle, limited orbit.
+ * ring fits between the HUD bars) and allows a gentle, limited orbit. During moves the
+ * camera drifts a little towards the moving token and eases back afterwards; big moments
+ * can request a brief focus and a small rotational shake (never under reduced motion).
  */
 export function CameraRig({ boardSpan }: { boardSpan: number }) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
+  const controls = useThree((s) => s.controls) as unknown as Controls | null;
   const aspect = size.width / Math.max(1, size.height);
   // Landscape: height-bound (leave room for the HUD bars). Portrait: width-bound.
   const landscape = aspect >= 1.25;
@@ -21,12 +35,69 @@ export function CameraRig({ boardSpan }: { boardSpan: number }) {
   const distance = landscape ? base : base * Math.min(2, 1.2 / Math.pow(aspect, 0.8));
   // Aim a little in front of the centre so the board sits above the bottom action panel.
   const targetZ = sidePanel ? boardSpan * 0.06 : landscape ? boardSpan * 0.15 : boardSpan * 0.04;
+  const rig = useRef({ zoom: 1, settleAt: 0, follow: 0 });
+
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    // Dev-only handle for screenshot tooling and draw-call checks (stripped from prod builds).
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ddThree = { camera, gl, controls, scene };
+  }, [camera, gl, controls, scene]);
 
   useEffect(() => {
     camera.position.set(0, Math.sin(elevation) * distance, targetZ + Math.cos(elevation) * distance);
     camera.lookAt(0, 0, targetZ);
     camera.updateProjectionMatrix();
+    rig.current.zoom = 1;
   }, [camera, distance, targetZ, elevation]);
+
+  useFrame((_, rawDt) => {
+    if (!controls) return;
+    if (import.meta.env.DEV && (window as unknown as Record<string, unknown>).__ddCamHold) return;
+    const dt = Math.min(rawDt, 0.05);
+    const r = rig.current;
+    const { view, playing, beats, reducedMotion, speed } = useGameStore.getState();
+    const now = nowS();
+    let wantZoom = 1;
+    _goal.set(0, 0, targetZ);
+    if (!reducedMotion && speed !== "skip") {
+      const focus = cameraFx.focus && cameraFx.focus.until > now ? cameraFx.focus : null;
+      const mover = view?.activePlayer ? tokenRegistry.get(view.activePlayer) : undefined;
+      const busy = playing || beats.length > 0;
+      if (busy) r.settleAt = now + 0.9;
+      // Portrait phones: the board already fills the width, so follow only gently and
+      // never zoom in, or the far edge of the board slides off-screen.
+      const pan = landscape ? 1 : 0.35;
+      if (focus) {
+        _goal.lerp(_tok.set(focus.x, 0, focus.z), 0.55 * pan);
+        wantZoom = landscape ? focus.zoom : Math.max(focus.zoom, 0.95);
+      } else if (mover && now < r.settleAt) {
+        mover.getWorldPosition(_tok);
+        _goal.lerp(_tok.setY(0), 0.32 * pan);
+        wantZoom = landscape ? 0.88 : 1;
+      }
+    }
+    // Pan the orbit pivot (and the camera with it) towards the goal.
+    const k = 1 - Math.exp(-dt * 2.2);
+    _delta.copy(_goal).sub(controls.target).multiplyScalar(k);
+    controls.target.add(_delta);
+    camera.position.add(_delta);
+    // Dolly relative to whatever distance the player chose.
+    const nextZoom = r.zoom + (wantZoom - r.zoom) * (1 - Math.exp(-dt * 1.8));
+    if (Math.abs(nextZoom - r.zoom) > 1e-5) {
+      _offset.copy(camera.position).sub(controls.target).multiplyScalar(nextZoom / r.zoom);
+      camera.position.copy(controls.target).add(_offset);
+      r.zoom = nextZoom;
+    }
+    // Rotational trauma shake (applied after OrbitControls has aimed the camera).
+    if (cameraFx.trauma > 0) {
+      const s = cameraFx.trauma * cameraFx.trauma;
+      const t = now * 31;
+      camera.rotateZ(Math.sin(t) * 0.035 * s);
+      camera.rotateX(Math.sin(t * 1.3 + 1) * 0.02 * s);
+      cameraFx.trauma = Math.max(0, cameraFx.trauma - dt * 1.4);
+    }
+  });
 
   return (
     <OrbitControls

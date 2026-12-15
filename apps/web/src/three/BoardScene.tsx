@@ -1,5 +1,6 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
+import { PerformanceMonitor } from "@react-three/drei";
 import type { GameState } from "@dd/engine";
 import { CELL, tilePlacement, tokenOffset } from "../game/boardLayout";
 import { pickableTiles, turnInfo } from "../game/selectors";
@@ -8,43 +9,16 @@ import { beatDuration } from "../game/view";
 import { CameraRig } from "./CameraRig";
 import { Dice } from "./Dice";
 import { Effects } from "./Effects";
+import { Atmosphere } from "./Atmosphere";
+import { LOW_FX, duskFor, useQuality } from "./quality";
 import { Scenery } from "./Scenery";
-import { Tile, TILE_TOP } from "./Tile";
+import { OwnerGlowPulse, Tile, TileBases, TILE_TOP } from "./Tile";
+import { Celebrations } from "./Celebrations";
+import { Particles } from "./Particles";
 import { buildTileModels } from "./tileModels";
 import { Token } from "./Token";
 
-/**
- * Cheap rendering (no shadows, 1x DPR, no MSAA) for automated browsers and `?lowfx`.
- * CI runners have no GPU, and software WebGL at full quality is too slow to play a match.
- */
-const LOW_FX =
-  typeof window !== "undefined" &&
-  (navigator.webdriver || new URLSearchParams(window.location.search).has("lowfx"));
-
-function Lights() {
-  return (
-    <>
-      <hemisphereLight args={["#ffffff", "#ffe2c4", 1.25]} />
-      <ambientLight intensity={0.25} />
-      <directionalLight
-        position={[6, 12, 7]}
-        intensity={1.35}
-        color="#fff6ea"
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-11}
-        shadow-camera-right={11}
-        shadow-camera-top={11}
-        shadow-camera-bottom={-11}
-        shadow-bias={-0.0004}
-        shadow-radius={6}
-      />
-      <directionalLight position={[-6, 5, -4]} intensity={0.35} color="#dfe9ff" />
-    </>
-  );
-}
-
-function BoardContents({ game }: { game: GameState }) {
+function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
   const view = useGameStore((s) => s.view);
   const fx = useGameStore((s) => s.fx);
   const speed = useGameStore((s) => s.speed);
@@ -52,6 +26,7 @@ function BoardContents({ game }: { game: GameState }) {
   const idle = useGameStore(selectIdle);
   const inspectTile = useGameStore((s) => s.inspectTile);
   const motion = !reduced;
+  const tier = useQuality((s) => s.tier);
 
   const pickable = useMemo(() => {
     if (!idle) return null;
@@ -66,6 +41,15 @@ function BoardContents({ game }: { game: GameState }) {
   const tiles = useMemo(
     () => (view ? buildTileModels(game, view, pickable, focusTile) : []),
     [game, view, pickable, focusTile],
+  );
+
+  const tileCount = game.map.tiles.length;
+  const basePositions = useMemo(
+    () => Array.from({ length: tileCount }, (_, i): [number, number] => {
+      const p = tilePlacement(i, game.map.sideLength);
+      return [p.x, p.z];
+    }),
+    [tileCount, game.map.sideLength],
   );
 
   const onPick = useCallback(
@@ -97,10 +81,13 @@ function BoardContents({ game }: { game: GameState }) {
   const diceMs = beatDuration({ kind: "event", event: { type: "diceRolled", playerId: "", dice: [1, 1], doubles: false } }, speed, reduced);
   const alive = game.players.filter((p) => !view.bankrupt[p.id]);
   const current = game.players[game.current];
+  const over = game.phase.type === "gameOver";
+  const watchId = over ? (game.winner?.playerId ?? null) : (view.activePlayer ?? current?.id ?? null);
 
   return (
     <>
-      <Scenery sideLength={game.map.sideLength} />
+      <Scenery sideLength={game.map.sideLength} dusk={dusk} />
+      <TileBases positions={basePositions} />
       {tiles.map((t) => (
         <Tile key={t.index} tile={t} motion={motion} onPick={onPick} />
       ))}
@@ -114,6 +101,7 @@ function BoardContents({ game }: { game: GameState }) {
         return (
           <Token
             key={p.id}
+            playerId={p.id}
             color={p.color}
             x={x + ox}
             z={z + 0.14 + oz * 0.6}
@@ -124,11 +112,17 @@ function BoardContents({ game }: { game: GameState }) {
             bankrupt={view.bankrupt[p.id] ?? false}
             napping={view.onIsland[p.id] ?? false}
             motion={motion}
+            watchId={watchId}
+            outline={tier >= 2}
+            winner={over && game.winner?.playerId === p.id}
           />
         );
       })}
       {view.dice && <Dice values={view.dice.values} rollId={view.dice.rollId} motion={motion} durationMs={diceMs} />}
       <Effects fx={fx} positionOf={positionOf} />
+      <OwnerGlowPulse motion={motion} />
+      {tier > 0 && <Particles />}
+      <Celebrations positionOf={positionOf} />
     </>
   );
 }
@@ -136,21 +130,38 @@ function BoardContents({ game }: { game: GameState }) {
 /** The lazily-loaded 3D board. */
 export default function BoardScene() {
   const game = useGameStore((s) => s.game);
+  const round = useGameStore((s) => s.game?.round ?? 1);
+  const limit = useGameStore((s) => s.game?.balance.turnLimit ?? 30);
+  const setTier = useQuality((s) => s.setTier);
+  const tier = useQuality((s) => s.tier);
+  const [dpr, setDpr] = useState(() => (LOW_FX ? 1 : Math.min(1.75, window.devicePixelRatio || 1)));
   if (!game) return null;
+  const dusk = duskFor(round, limit);
   return (
     <Canvas
       className="board-canvas"
       data-testid="board-canvas"
       shadows={LOW_FX ? false : "percentage"}
       flat
-      dpr={LOW_FX ? 1 : [1, 2]}
+      dpr={dpr}
       camera={{ fov: 34, near: 0.1, far: 200, position: [0, 12, 10] }}
-      gl={{ antialias: !LOW_FX, alpha: true }}
+      gl={{ antialias: !LOW_FX, alpha: true, powerPreference: "high-performance" }}
       onPointerMissed={() => useGameStore.getState().inspect(null)}
     >
-      <Lights />
+      {!LOW_FX && (
+        <PerformanceMonitor
+          bounds={(refresh) => (refresh > 90 ? [50, 80] : [42, 58])}
+          flipflops={3}
+          onChange={({ factor }) => setDpr(Math.min(1.75, window.devicePixelRatio || 1, Math.round((1 + 0.75 * factor) * 4) / 4))}
+          onFallback={() => {
+            setTier(1);
+            setDpr(1);
+          }}
+        />
+      )}
+      <Atmosphere dusk={dusk} shadows={!LOW_FX && tier >= 2} />
       <CameraRig boardSpan={game.map.sideLength * CELL} />
-      <BoardContents game={game} />
+      <BoardContents game={game} dusk={dusk} />
     </Canvas>
   );
 }

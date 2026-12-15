@@ -1,4 +1,5 @@
 import type { GameEvent, PlayerId, TileIndex } from "@dd/engine";
+import type { BoardView } from "./view";
 
 export type FxKind = "coins" | "stamp" | "pop" | "sparkle" | "poof";
 
@@ -43,5 +44,31 @@ export function fxForEvent(event: GameEvent): FxRequest | null {
       return { kind: "poof", tile: event.tile };
     default:
       return null;
+  }
+}
+
+/**
+ * Presentation bus: every engine event is announced here at the moment its beat is shown
+ * (not when the engine produced it), together with the board view after that beat. The
+ * 3D world subscribes for camera focus, celebrations and other one-shot juice. Listeners
+ * must be cheap and must never feed back into game state.
+ */
+export type BeatListener = (event: GameEvent, view: BoardView) => void;
+const beatListeners = new Set<BeatListener>();
+
+export function onBeatShown(listener: BeatListener): () => void {
+  beatListeners.add(listener);
+  return () => {
+    beatListeners.delete(listener);
+  };
+}
+
+export function emitBeatShown(event: GameEvent, view: BoardView): void {
+  for (const listener of beatListeners) {
+    try {
+      listener(event, view);
+    } catch (err) {
+      console.warn("[dice-dynasty] beat listener failed", err);
+    }
   }
 }

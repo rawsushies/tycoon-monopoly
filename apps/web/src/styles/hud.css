@@ -1,3 +1,5 @@
+@import "./juice.css";
+
 .game-screen {
   background:
     radial-gradient(ellipse at 50% 120%, #fff1e2 0, transparent 60%),
@@ -143,7 +145,8 @@
 .pcard {
   position: relative;
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 10px;
   padding: 8px 12px 8px 8px;
   border-radius: 20px;
@@ -223,11 +226,11 @@
   bottom: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 900;
   color: #fff;
   pointer-events: none;
-  animation: bubble-up 1.4s ease-out forwards;
+  animation: bubble-up 1.6s ease-out forwards;
 }
 .cash-bubble.is-up {
   background: var(--mint);
@@ -735,15 +738,17 @@
     gap: 6px;
   }
   .pcard {
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 6px;
-    padding: 5px 8px 5px 5px;
+    padding: 5px 8px 5px 8px;
     border-radius: 16px;
   }
   .pcard.is-turn {
     transform: none;
   }
   .pcard .avatar {
-    --size: 28px !important;
+    --size: 30px !important;
   }
   .pcard__cash {
     font-size: 17px;
