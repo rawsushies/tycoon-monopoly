@@ -1,0 +1,101 @@
+import { expect, test, type Page } from "@playwright/test";
+
+interface DebugSnapshot {
+  round: number;
+  phase: string;
+  current: number;
+  winner: string | null;
+  engine: boolean;
+  bots: boolean;
+}
+
+const snapshot = (page: Page) => page.evaluate(() => (window.__dd ? window.__dd() : null)) as Promise<DebugSnapshot | null>;
+
+/** Answer whatever the human is being asked, preferring cheap / safe choices. */
+async function playHumanStep(page: Page): Promise<void> {
+  const tryClick = async (testId: string) => {
+    const el = page.getByTestId(testId);
+    if (await el.isVisible().catch(() => false)) {
+      if (await el.isEnabled().catch(() => false)) {
+        await el.click({ timeout: 2_000 }).catch(() => undefined);
+        return true;
+      }
+    }
+    return false;
+  };
+  if (await tryClick("roll-button")) return;
+  if (await tryClick("build-level-0")) return;
+  if (await tryClick("skip-button")) return;
+  if (await tryClick("pass-button")) return;
+  if (await tryClick("pick-confirm")) return;
+  const sell = page.locator('[data-testid^="sell-"]:enabled').first();
+  if (await sell.isVisible().catch(() => false)) {
+    await sell.click().catch(() => undefined);
+    return;
+  }
+  await tryClick("bankrupt-button");
+}
+
+test("title → setup → match with 3 bots → roll and play a few rounds", async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /dice\s*dynasty/i })).toBeVisible();
+  await page.getByTestId("play-button").click();
+
+  await expect(page.getByRole("heading", { name: "New match" })).toBeVisible();
+  await page.getByTestId("player-name").fill("Tester");
+  await page.getByTestId("bot-count-3").click();
+  await page.getByTestId("seed").fill("2024");
+  await page.getByTestId("start-match").click();
+
+  // Board + HUD render
+  await expect(page.getByTestId("game-screen")).toBeVisible();
+  await expect(page.locator("[data-testid=board-canvas] canvas")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid^="player-card-"]')).toHaveCount(4);
+  await expect(page.getByTestId("player-card-p0")).toContainText("Tester");
+  await expect(page.getByTestId("round-counter")).toContainText("Round 1/");
+
+  // The human (seat 0) moves first: Roll works and the dice result is reported.
+  const roll = page.getByTestId("roll-button");
+  await expect(roll).toBeEnabled();
+  await roll.click();
+  await expect(page.getByTestId("ticker")).toContainText(/rolled \d \+ \d/, { timeout: 10_000 });
+
+  const first = await snapshot(page);
+  expect(first).not.toBeNull();
+  if (!first?.engine) return; // fixture/demo mode: nothing more to drive
+
+  // Skip animations and play until round 4 (or the game ends).
+  await page.getByTestId("speed-skip").click();
+  const deadline = Date.now() + 150_000;
+  let snap = first;
+  while (Date.now() < deadline) {
+    snap = (await snapshot(page)) ?? snap;
+    if (snap.winner || snap.round >= 4) break;
+    if (snap.current === 0) await playHumanStep(page);
+    await page.waitForTimeout(80);
+  }
+  expect(snap.winner !== null || snap.round >= 4).toBe(true);
+  await expect(page.getByTestId("round-counter")).toContainText(/Round \d+\//);
+
+  // Event log drawer opens and has entries.
+  await page.getByTestId("log-button").click();
+  await expect(page.getByTestId("event-log").locator("li").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("setup is remembered between visits", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("play-button").click();
+  await page.getByTestId("player-name").fill("Remy");
+  await page.getByTestId("bot-count-1").click();
+  await page.getByTestId("start-match").click();
+  await expect(page.getByTestId("game-screen")).toBeVisible();
+  await page.reload();
+  await page.getByTestId("play-button").click();
+  await expect(page.getByTestId("player-name")).toHaveValue("Remy");
+  await expect(page.getByTestId("bot-count-1")).toHaveAttribute("aria-checked", "true");
+});

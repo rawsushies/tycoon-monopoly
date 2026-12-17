@@ -1,0 +1,202 @@
+:root {
+  --font: "ui-rounded", "SF Pro Rounded", "Nunito", "Varela Round", "Quicksand", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ink: #4a3b6b;
+  --ink-soft: #8a7fb0;
+  --ink-faint: #b9b0d6;
+  --cream: #fffaf2;
+  --card: #ffffff;
+  --line: #efe6fa;
+  --pink: #ff5f8f;
+  --pink-deep: #e0386c;
+  --gold: #ffcc3d;
+  --gold-deep: #f0a500;
+  --mint: #34c98a;
+  --mint-deep: #1fa56c;
+  --sky: #3fa9ff;
+  --grape: #a76bff;
+  --danger: #ff5a5a;
+  /* Pastel soft tints (card washes, chips, hover states) */
+  --pink-soft: #ffe3ec;
+  --mint-soft: #dcf7ea;
+  --sky-soft: #def0ff;
+  --gold-soft: #fff3c8;
+  --grape-soft: #efe5ff;
+  --ink-wash: #fbf8ff;
+  --radius-lg: 24px;
+  --radius: 16px;
+  --radius-sm: 12px;
+  --shadow: 0 10px 30px -12px rgba(74, 59, 107, 0.35), 0 2px 6px rgba(74, 59, 107, 0.08);
+  --shadow-sm: 0 4px 14px -6px rgba(74, 59, 107, 0.3);
+  --dur-fast: 120ms;
+  --dur-slow: 420ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 220ms;
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background: linear-gradient(180deg, #bfe8ff 0%, #e4f4ff 42%, #fff0e6 100%);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 3px;
+  border-radius: inherit;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Chunky candy buttons with a pressable bottom edge. */
+.btn {
+  --btn-bg: var(--pink);
+  --btn-edge: var(--pink-deep);
+  --btn-fg: #fff;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.01em;
+  box-shadow: 0 5px 0 var(--btn-edge), 0 10px 18px -8px rgba(74, 59, 107, 0.45);
+  cursor: pointer;
+  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease, filter var(--dur-fast) ease;
+  user-select: none;
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(4px) scale(1.02, 0.95);
+  box-shadow: 0 1px 0 var(--btn-edge), 0 4px 8px -6px rgba(74, 59, 107, 0.45);
+}
+.btn:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.7) opacity(0.55);
+}
+.btn--gold {
+  --btn-bg: var(--gold);
+  --btn-edge: var(--gold-deep);
+  --btn-fg: #5a3a00;
+}
+.btn--mint {
+  --btn-bg: var(--mint);
+  --btn-edge: var(--mint-deep);
+}
+.btn--sky {
+  --btn-bg: var(--sky);
+  --btn-edge: #1c84d6;
+}
+.btn--ghost {
+  --btn-bg: #fff;
+  --btn-edge: #e3dbf3;
+  --btn-fg: var(--ink);
+}
+.btn--danger {
+  --btn-bg: var(--danger);
+  --btn-edge: #cf3434;
+}
+.btn--big {
+  min-height: 60px;
+  padding: 14px 38px;
+  font-size: 22px;
+}
+.btn--small {
+  min-height: 38px;
+  padding: 6px 14px;
+  font-size: 14px;
+  box-shadow: 0 3px 0 var(--btn-edge), 0 6px 12px -8px rgba(74, 59, 107, 0.45);
+}
+.btn--block {
+  width: 100%;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+  .btn:hover:not(:disabled),
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+  /* Decorative loops would freeze mid-air: hide them instead. */
+  .confetti,
+  .dots {
+    display: none;
+  }
+}

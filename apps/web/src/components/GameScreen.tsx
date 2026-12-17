@@ -1,0 +1,69 @@
+import { lazy, Suspense, type ReactNode } from "react";
+import { useMediaQuery } from "../hud/lib/useMediaQuery";
+import { useBotDriver } from "../game/useBotDriver";
+import { ActionPanel } from "../hud/ActionPanel";
+import { EventLog } from "../hud/EventLog";
+import { GameOver } from "../hud/GameOver";
+import { LastAction } from "../hud/LastAction";
+import { MomentOverlay } from "../hud/MomentOverlay";
+import { PlayerCards } from "../hud/PlayerCards";
+import { TileInspector } from "../hud/TileInspector";
+import { ThreatStrip } from "../hud/ThreatStrip";
+import { Tips } from "../hud/Tips";
+import { Toasts } from "../hud/Toasts";
+import { TopBar } from "../hud/TopBar";
+import { TurnBanner } from "../hud/TurnBanner";
+import { UpcomingStrip } from "../hud/UpcomingStrip";
+import { useHudDirector } from "../hud/useHudDirector";
+
+const BoardScene = lazy(() => import("../three/BoardScene"));
+
+function BoardLoading() {
+  return (
+    <div className="board-loading" role="status">
+      <span className="board-loading__die" />
+      Setting up the board…
+    </div>
+  );
+}
+
+export interface GameScreenProps {
+  /** Drop an `<AudioControls />` here; it renders in the top bar. */
+  audioControls?: ReactNode;
+}
+
+export function GameScreen({ audioControls }: GameScreenProps = {}) {
+  useBotDriver();
+  useHudDirector();
+  // On phones the last-action ticker moves under the player cards so the bottom stack stays short.
+  const phone = useMediaQuery("(max-width: 640px)");
+  return (
+    <main className="screen game-screen" data-testid="game-screen">
+      <div className="board-wrap">
+        <Suspense fallback={<BoardLoading />}>
+          <BoardScene />
+        </Suspense>
+      </div>
+      <div className="hud">
+        <header className="hud__top">
+          <TopBar audioSlot={audioControls} />
+          <PlayerCards />
+          {phone && <LastAction />}
+          <ThreatStrip />
+        </header>
+        <Toasts />
+        <footer className="hud__bottom">
+          <Tips />
+          <UpcomingStrip />
+          {!phone && <LastAction />}
+          <ActionPanel />
+        </footer>
+      </div>
+      <TurnBanner />
+      <MomentOverlay />
+      <TileInspector />
+      <EventLog />
+      <GameOver />
+    </main>
+  );
+}
