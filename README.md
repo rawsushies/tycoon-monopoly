@@ -40,5 +40,9 @@ the same code powers the browser, the bots, the simulator, and (Phase 5) the mul
 
 ## Deploying
 
-Hosted on **Vercel** (config in `vercel.json`): import the GitHub repo at vercel.com/new, keep the
-defaults, and every PR gets a preview URL while `main` deploys to production.
+**Live:** https://rawsushies.github.io/tycoon-monopoly/
+
+Every push to `main` builds the web app and publishes it to GitHub Pages
+(`.github/workflows/pages.yml`). One-time setup: repo **Settings → Pages → Build and deployment →
+Source: GitHub Actions**. The build uses relative asset paths, so it works under the `/tycoon-monopoly/`
+sub-path. `vercel.json` is kept for anyone who prefers Vercel previews.
