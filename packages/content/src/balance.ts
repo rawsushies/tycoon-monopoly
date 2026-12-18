@@ -116,6 +116,25 @@ const CITY: CityConfig = {
  *   resort 10.4; r10 leader 70.9; hard vs normal 35.8%; personalities 23.9–26.0%. maxSteps 0 everywhere.
  * Open: 3p/4p round-10 leader still > 65% (only reachable with grant ≥ 20K + relief, which drops 4p
  *   bankruptcy below the 10% floor).
+ *
+ * City Tycoon pass 6, 2026-12-18 — per-player-count comeback, 4000 all-normal games, seeds 1..4000 (before = pass 5).
+ * Chosen: 3p tenantReliefRate 0.2 (grant 10K unchanged); 2p/4p unchanged. 3p relief sweep (r10 / bankruptcy):
+ *   0 67.1 / 17.6 · 0.15 65.7 / 13.6 · 0.2 65.0 / 11.9 · 0.3 62.8 / 9.4 (below floor).
+ *   4p (r10 / bankruptcy): base 69.7 / 14.0 · relief 0.15 68.8 / 10.6 · 0.3 67.9 / 6.9 · grant 15K 67.9 / 11.3 ·
+ *   grant 15K + relief 0.15 66.8 / 8.4 · grant 20K + relief 0.1 66.6 / 7.6 — none reaches 65% with bankruptcy >= 10%.
+ *                          2p                    3p                    4p
+ *   rounds / turns median   17 / 34               20 / 53               20 / 64
+ *   bankruptcy              25.7                  11.9                  14.0
+ *   group monopoly          20.3                  24.2                  26.6
+ *   line monopoly           15.7                  14.7                  14.5
+ *   metropolis              18.6                  18.1                  14.7
+ *   turn limit               8.7                  18.5                  18.8
+ *   resort monopoly         11.1                  12.6                  11.5
+ *   seat spread (pp)         2.2                   1.4                   1.8
+ *   round-10 leader wins    64.9                  65.0                  69.7
+ *   zone mix R/C/I/civic    42/11/31/15           45/12/28/15           41/11/32/15
+ *   landmarks / game        1.14                  1.73                  2.16
+ * Open: 4p round-10 leader stays ~70% (best compromise kept: no relief); maxSteps hits 0.
  */
 export const defaultBalance: BalanceConfig = {
   startingCash: 1_500_000,
@@ -168,7 +187,8 @@ export const defaultBalance: BalanceConfig = {
         zones: { ...CITY.zones, residential: { ...CITY.zones.residential, incomeRate: 0.021 } },
       },
     },
-    3: { seatCashBonus: 425_000, city: { ...CITY, metropolisPopulation: 260 } },
+    // 3p: tenant relief 0.2 (rent-paying poorest player pays less) brings the round-10 leader to ~65%.
+    3: { seatCashBonus: 425_000, city: { ...CITY, metropolisPopulation: 260, tenantReliefRate: 0.2 } },
     4: { seatCashBonus: 350_000 },
   },
 };
