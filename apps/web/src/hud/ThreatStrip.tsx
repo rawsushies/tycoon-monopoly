@@ -2,7 +2,7 @@ import { useState } from "react";
 import { winReasonTitle } from "../game/labels";
 import { useGameStore } from "../game/store";
 import { useHudStore } from "./hudStore";
-import { useMediaQuery } from "./lib/useMediaQuery";
+import { PHONE_QUERY, useMediaQuery } from "./lib/useMediaQuery";
 
 /** Persistent chips for players who are one tile away from an instant win. */
 export function ThreatStrip() {
@@ -10,7 +10,7 @@ export function ThreatStrip() {
   const game = useGameStore((s) => s.game);
   const inspect = useGameStore((s) => s.inspect);
   // Phones: the warnings fold into one small badge over the board corner; tap to read them.
-  const phone = useMediaQuery("(max-width: 640px)");
+  const phone = useMediaQuery(PHONE_QUERY);
   const [open, setOpen] = useState(false);
   if (!game || threats.length === 0) return null;
   const urgent = threats.some((t) => !game.players.find((p) => p.id === t.playerId)?.isBot) ? "is-mine" : "";

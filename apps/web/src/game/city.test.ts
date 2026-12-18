@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameEvent, GameState } from "@dd/engine";
-import { adjacencyNotes, cityStatsOf, isCityMode, parcelIncome } from "./city";
-import { createMatch } from "./engineAdapter";
+import { adjacencyNotes, cityStatsOf, isCityMode, parcelIncome, zoneForecasts } from "./city";
+import { createMatch, legalActions } from "./engineAdapter";
 import { fxListForEvent } from "./fx";
 import { describeEvent } from "./describe";
 import { winReasonText, winReasonTitle } from "./labels";
@@ -57,5 +57,19 @@ describe("city presentation helpers", () => {
     expect(winReasonText("metropolis")).toMatch(/metropolis/i);
     const g = base();
     expect(describeEvent({ type: "zoned", playerId: g.players[0]!.id, tile: 1, zone: "commercial" }, g)).toMatch(/Commercial/);
+  });
+
+  it("forecasts each zone's income and population change with the engine, without touching the state", () => {
+    const g = base();
+    const p0 = g.players[0]!.id;
+    const s: GameState = { ...g, current: 0, phase: { type: "awaitBuild", tile: 1, minLevel: 0, maxLevel: 0, needsZone: true } };
+    const legal = legalActions(s);
+    const fc = zoneForecasts(s, p0, legal);
+    expect(Object.keys(fc).sort()).toEqual(["civic", "commercial", "industrial", "residential"]);
+    expect(fc.residential!.population).toBeGreaterThan(0);
+    expect(fc.commercial!.population).toBe(0);
+    expect(fc.industrial!.income).toBeGreaterThan(0);
+    expect(s.properties[1]).toBeUndefined();
+    expect(zoneForecasts(s, p0, [])).toEqual({});
   });
 });

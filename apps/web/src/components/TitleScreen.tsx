@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { HowToPlay } from "./HowToPlay";
 import { useGameStore } from "../game/store";
 import { Toasts } from "../hud/Toasts";
 import { Avatar } from "./Avatar";
@@ -11,6 +12,7 @@ export function TitleScreen() {
   const resumeMatch = useGameStore((s) => s.resumeMatch);
   const checkSave = useGameStore((s) => s.checkSave);
   useEffect(() => checkSave(), [checkSave]);
+  const [help, setHelp] = useState(false);
   return (
     <main className="screen title-screen">
       <div className="bubbles" aria-hidden="true">
@@ -50,10 +52,14 @@ export function TitleScreen() {
           >
             {savedRound !== null ? "New match" : "Play"}
           </button>
+          <button type="button" className="btn btn--ghost" onClick={() => setHelp(true)} data-testid="howto-button">
+            How to play
+          </button>
         </div>
         <p className="title-foot">Single player vs three rival mayors · no sign-up</p>
       </div>
       <Toasts />
+      {help && <HowToPlay onClose={() => setHelp(false)} />}
     </main>
   );
 }

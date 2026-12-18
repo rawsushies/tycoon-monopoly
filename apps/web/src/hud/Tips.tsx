@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMediaQuery } from "./lib/useMediaQuery";
+import { PHONE_QUERY, useMediaQuery } from "./lib/useMediaQuery";
 import { selectIdle, useGameStore } from "../game/store";
 
 const KEY = "dice-dynasty:tips:v3";
@@ -36,7 +36,7 @@ export function Tips() {
   const idle = useGameStore(selectIdle);
   const winner = useGameStore((s) => s.game?.winner);
   // Phones: a small pill beside the "next tiles" toggle; tapping it opens the card. Nothing covers the HUD controls.
-  const phone = useMediaQuery("(max-width: 640px)");
+  const phone = useMediaQuery(PHONE_QUERY);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {

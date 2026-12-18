@@ -5,7 +5,7 @@ import { cityStatsOf, metropolisTarget, ZONE_INFO, ZONES } from "../game/city";
 import { formatDelta, formatMoney } from "../game/format";
 import { onBeatShown } from "../game/fx";
 import { useGameStore } from "../game/store";
-import { useMediaQuery } from "./lib/useMediaQuery";
+import { PHONE_QUERY, useMediaQuery } from "./lib/useMediaQuery";
 
 function demandText(population: number, jobs: number): string {
   if (population === 0 && jobs === 0) return "Zone a parcel to start your city";
@@ -51,7 +51,7 @@ function IncomeAnnouncer({ playerId }: { playerId: string }) {
 export function CityPanel() {
   const game = useGameStore((s) => s.game);
   const view = useGameStore((s) => s.view);
-  const phone = useMediaQuery("(max-width: 640px)");
+  const phone = useMediaQuery(PHONE_QUERY);
   // Short screens (1280×720, 1366×768) start folded so the left column never runs off the bottom.
   const short = useMediaQuery("(max-height: 800px)");
   const [open, setOpen] = useState<boolean | null>(null);

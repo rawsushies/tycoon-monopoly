@@ -54,8 +54,8 @@ export const ZONE_INFO: Record<Zone, ZoneInfo> = {
     zone: "civic",
     label: "Civic",
     short: "parks",
-    effect: "happiness · no income",
-    hint: "Earns nothing itself, but lifts happiness of your city and its neighbours.",
+    effect: "happiness · small fees",
+    hint: "Earns only small service fees, but lifts happiness of your city and its neighbours, and boosts your other parcels in its district.",
     color: "#b78cff",
     ink: "#5b3a9c",
   },
@@ -138,3 +138,32 @@ export const ZONE_GLYPH: Record<Zone, { d: string; opacity?: number; white?: boo
   industrial: [{ d: "M3 20V11l5 3v-3l5 3v-3l5 3V5h3v15z" }, { d: circle(19.5, 2.6, 1.6), opacity: 0.6 }],
   civic: [{ d: circle(12, 9, 6) }, { d: "M10.8 13h2.4v8h-2.4z" }],
 };
+
+export interface ZoneForecast {
+  zone: Zone;
+  /** Change in the player's per-turn city net income if they take this zone. */
+  income: number;
+  /** Change in the player's city population. */
+  population: number;
+}
+
+/**
+ * Preview only: for each zone with a legal `build`, apply the cheapest such build to a copy of
+ * the state with the engine and compare the player's `cityStatsOf` before and after. Nothing is
+ * decided here; the engine still resolves the real action. Empty outside city mode.
+ */
+export function zoneForecasts(state: GameState, playerId: PlayerId, legal: readonly engine.Action[]): Partial<Record<Zone, ZoneForecast>> {
+  const out: Partial<Record<Zone, ZoneForecast>> = {};
+  const before = cityStatsOf(state, playerId);
+  if (!before) return out;
+  for (const zone of ZONES) {
+    const builds = legal.filter((a): a is Extract<engine.Action, { type: "build" }> => a.type === "build" && a.zone === zone);
+    if (builds.length === 0) continue;
+    const cheapest = builds.reduce((m, a) => (a.level < m.level ? a : m));
+    const res = engine.applyAction(state, cheapest);
+    if (!res.ok) continue;
+    const after = engine.cityStatsOf(res.state, playerId);
+    out[zone] = { zone, income: after.net - before.net, population: after.population - before.population };
+  }
+  return out;
+}

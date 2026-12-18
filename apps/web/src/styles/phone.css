@@ -20,7 +20,7 @@
   cursor: pointer;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .hud__top,
   .hud__bottom {
     position: relative;
@@ -254,4 +254,53 @@
 }
 .threat-badge.is-mine .threat__icon {
   background: var(--pink);
+}
+
+/*
+ * Phone on its side (short landscape): two columns over the board. Top bar, player chips and
+ * the city bar stay on the left; the action panel (with its pills) docks bottom-right and
+ * scrolls inside itself if a tall panel (zone picker) would not fit.
+ */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud {
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+  .hud__top {
+    width: min(480px, 56%);
+    gap: 5px;
+  }
+  .hud__bottom {
+    position: absolute;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: min(380px, 42%);
+    max-height: calc(100% - 52px);
+    align-items: stretch;
+  }
+  .hud__bottom .action-panel {
+    width: 100%;
+    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 10px 8px;
+    gap: 5px;
+  }
+  .hud__bottom .btn--big {
+    min-height: 44px;
+    font-size: 18px;
+  }
+  .zone-picker {
+    margin-bottom: 4px;
+  }
+  .zone-card {
+    padding: 4px 2px;
+  }
+  .zone-picker__hint {
+    display: none;
+  }
+  .ticker {
+    max-width: 100%;
+  }
 }

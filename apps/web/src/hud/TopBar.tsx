@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useGameStore } from "../game/store";
 import type { Speed } from "../game/view";
+import { HowToPlay } from "../components/HowToPlay";
 
 const SPEEDS: { id: Speed; label: string }[] = [
   { id: "1x", label: "1x" },
@@ -24,6 +25,8 @@ export function TopBar({ audioSlot }: TopBarProps = {}) {
   const toggleLog = useGameStore((s) => s.toggleLog);
   const goTo = useGameStore((s) => s.goTo);
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [help, setHelp] = useState(false);
+  const balance = useGameStore((s) => s.game?.balance);
 
   return (
     <div className="topbar">
@@ -69,6 +72,11 @@ export function TopBar({ audioSlot }: TopBarProps = {}) {
             <path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" fill="none" />
           </svg>
         </button>
+        <button type="button" className="icon-btn" aria-label="How to play" data-testid="howto-button" onClick={() => setHelp(true)}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.2-1.5 2.3M12 17.6v.1" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          </svg>
+        </button>
         {confirmQuit ? (
           <button type="button" className="btn btn--small btn--danger" onClick={() => goTo("title")} onBlur={() => setConfirmQuit(false)} autoFocus>
             Quit?
@@ -81,6 +89,7 @@ export function TopBar({ audioSlot }: TopBarProps = {}) {
           </button>
         )}
       </div>
+      {help && <HowToPlay balance={balance} onClose={() => setHelp(false)} />}
     </div>
   );
 }

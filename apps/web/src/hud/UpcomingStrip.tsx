@@ -5,7 +5,7 @@ import { ZONE_INFO } from "../game/city";
 import { formatMoney } from "../game/format";
 import { useGameStore } from "../game/store";
 import { upcomingTiles } from "./lib/upcoming";
-import { useMediaQuery } from "./lib/useMediaQuery";
+import { PHONE_QUERY, useMediaQuery } from "./lib/useMediaQuery";
 
 /** "What's coming" strip: the next six tiles from the current player, tappable to inspect. */
 export function UpcomingStrip() {
@@ -17,7 +17,7 @@ export function UpcomingStrip() {
   const shown = useMemo<GameState | null>(() => (game && view ? { ...game, properties: view.properties } : game), [game, view]);
   const tiles = useMemo(() => (shown && actor ? upcomingTiles(shown, from, actor.id, 6) : []), [shown, actor, from]);
   // Phones: folded away by default so the board gets the screen; a small pill opens it.
-  const phone = useMediaQuery("(max-width: 640px)");
+  const phone = useMediaQuery(PHONE_QUERY);
   const [open, setOpen] = useState(false);
   if (!game || !actor || game.phase.type === "gameOver" || tiles.length === 0) return null;
   if (phone && !open) {

@@ -86,10 +86,11 @@ async function overlaps(page: Page): Promise<string[]> {
   }, HUD_BOXES);
 }
 
-// CI checks the smallest desktop and a phone; LAYOUT_ALL=1 adds the other common desktop sizes.
+// CI checks the smallest desktop and a phone held both ways; LAYOUT_ALL=1 adds the other common desktop sizes.
 const SIZES: [number, number][] = [
   [1280, 720],
   [390, 844],
+  [844, 390],
   ...(process.env.LAYOUT_ALL ? ([[1366, 768], [1440, 900], [1920, 1080]] as [number, number][]) : []),
 ];
 
@@ -103,5 +104,29 @@ for (const [w, h] of SIZES) {
     await page.waitForTimeout(300);
     expect(await page.locator(".pcard").count()).toBeGreaterThanOrEqual(2);
     expect(await overlaps(page)).toEqual([]);
+  });
+}
+
+for (const [w, h] of [
+  [1280, 720],
+  [844, 390],
+] as [number, number][]) {
+  test(`title buttons and How to play fit at ${w}×${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/");
+    for (const id of ["play-button", "howto-button"]) {
+      const box = await page.getByTestId(id).boundingBox();
+      expect(box && box.y + box.height <= h).toBe(true);
+    }
+    await page.getByTestId("howto-button").click();
+    const dialog = page.getByRole("dialog", { name: "How to play" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Six ways to win");
+    await expect(page.getByTestId("howto-close")).toBeFocused();
+    const card = await page.locator(".howto__card").boundingBox();
+    expect(card && card.y >= 0 && card.y + card.height <= h).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("howto-button")).toBeFocused();
   });
 }

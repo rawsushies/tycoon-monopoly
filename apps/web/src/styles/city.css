@@ -102,6 +102,25 @@
   color: var(--ink-soft);
   text-align: center;
 }
+.zone-card__fc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 5px;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.zone-card__fc .is-up {
+  color: var(--mint-deep);
+}
+.zone-card__fc .is-down {
+  color: var(--pink-deep);
+}
+.zone-card__pop {
+  color: var(--ink-soft);
+}
 .zone-card__tag {
   position: absolute;
   top: -7px;
@@ -365,7 +384,7 @@
 }
 
 /* Phones: compact picker, city line replaces the worth line, collapsed city panel. */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .zone-picker {
     gap: 4px;
     margin-bottom: 8px;
@@ -378,6 +397,11 @@
   }
   .zone-card__name {
     font-size: 11px;
+  }
+  .zone-card__fc {
+    font-size: 9.5px;
+    flex-direction: column;
+    align-items: center;
   }
   .zone-picker__hint {
     display: block;

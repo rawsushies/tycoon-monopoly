@@ -1114,7 +1114,7 @@
 }
 
 /* ───────── Phones ───────── */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .turn-banner {
     gap: 10px;
     padding: 8px 22px 8px 8px;
@@ -1292,7 +1292,7 @@
 }
 
 /* Desktop: speech bubbles sit beside the card (over the board) instead of covering the next card. */
-@media (min-width: 900px) {
+@media (min-width: 900px) and (min-height: 501px) {
   .speech {
     left: calc(100% + 12px);
     top: 10px;

@@ -14,3 +14,6 @@ export function useMediaQuery(query: string): boolean {
   }, [query]);
   return matches;
 }
+
+/** Compact "phone" HUD: narrow portrait screens and short landscape ones (phones on their side). Keep in sync with the CSS. */
+export const PHONE_QUERY = "(max-width: 640px), (max-height: 500px) and (orientation: landscape)";

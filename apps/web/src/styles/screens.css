@@ -485,3 +485,184 @@
     height: 72px;
   }
 }
+
+/* ── How to play ───────────────────────────────────────────── */
+.howto {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  background: rgba(74, 59, 107, 0.4);
+  backdrop-filter: blur(3px);
+  pointer-events: auto;
+}
+.howto__card {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  text-align: left;
+}
+.howto__head,
+.howto__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 2px solid var(--line);
+}
+.howto__foot {
+  justify-content: flex-end;
+  border-top: 2px solid var(--line);
+  border-bottom: 0;
+}
+.howto__head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.howto__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 12px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.howto__body:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: -3px;
+}
+.howto__sec {
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.howto__sec:last-child {
+  border-bottom: 0;
+}
+.howto__sec p {
+  margin: 6px 0;
+}
+.howto__h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 6px;
+  font-size: 16px;
+}
+.howto__ico {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--grape-soft);
+  font-size: 17px;
+}
+.howto__muted {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.howto__list,
+.howto__wins,
+.howto__zones {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.howto__list li,
+.howto__wins li {
+  margin: 4px 0;
+}
+.howto__zones {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.howto__zone {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border-left: 5px solid var(--zc);
+  background: var(--ink-wash);
+  color: var(--zi);
+}
+.howto__zone > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.howto__zone div {
+  color: var(--ink);
+}
+.howto__zone p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+.howto__wins strong::after {
+  content: " —";
+  font-weight: 600;
+}
+@media (max-width: 640px), (max-height: 500px) {
+  .howto {
+    padding: 6px;
+  }
+  .howto__head,
+  .howto__foot {
+    padding: 8px 12px;
+  }
+  .howto__body {
+    font-size: 13.5px;
+    padding: 2px 12px 8px;
+  }
+}
+
+/* Short landscape (phone on its side): logo on the left, buttons on the right, all on one screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .title-screen {
+    overflow-y: auto;
+  }
+  .title-hero {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-areas: "dice actions" "logo actions" "tag actions" "foot actions";
+    align-items: center;
+    column-gap: 40px;
+    row-gap: 8px;
+    padding: 12px 24px;
+  }
+  .title-dice {
+    grid-area: dice;
+    justify-self: center;
+  }
+  .title-dice .die2d {
+    width: 44px;
+    height: 44px;
+  }
+  .title-hero .logo {
+    grid-area: logo;
+  }
+  .title-hero .logo__dice {
+    font-size: 64px;
+  }
+  .title-hero .logo__dynasty {
+    font-size: 54px;
+  }
+  .title-hero .tagline {
+    grid-area: tag;
+    margin: 0;
+  }
+  .title-crew {
+    display: none;
+  }
+  .title-actions {
+    grid-area: actions;
+  }
+  .title-foot {
+    grid-area: foot;
+  }
+}

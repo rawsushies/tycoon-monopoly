@@ -1,9 +1,9 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
 import type { Action, GameState, Phase, PlayerId, TileIndex, Zone } from "@dd/engine";
 import { ZoneIcon } from "../../components/ZoneIcon";
-import { adjacentParcels, cityStatsOf, parcelIncome, ZONE_INFO, ZONES } from "../../game/city";
+import { adjacentParcels, cityStatsOf, parcelIncome, ZONE_INFO, ZONES, zoneForecasts } from "../../game/city";
 import { buildCost, rezoneCost, tollFor } from "../../game/engineAdapter";
-import { formatMoney } from "../../game/format";
+import { formatDelta, formatMoney } from "../../game/format";
 import { levelName } from "../../game/labels";
 import { findLegal } from "../../game/selectors";
 import type { PanelProps } from "../ActionPanel";
@@ -37,6 +37,8 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
   const needsZone = !!phase.needsZone;
   const suggested = useMemo(() => (needsZone ? suggestZone(game, me.id, phase.tile) : null), [needsZone, game, me.id, phase.tile]);
   const [picked, setPicked] = useState<Zone | null>(null);
+  // Preview only: engine-applied copies of each zone's cheapest legal build.
+  const forecasts = useMemo(() => (needsZone ? zoneForecasts(game, me.id, legal) : {}), [needsZone, game, me.id, legal]);
   const zone: Zone | undefined = needsZone ? (picked ?? suggested ?? undefined) : prop?.zone;
   const skip = findLegal(legal, "skip");
   const rezones = legal.filter((a): a is Extract<Action, { type: "rezone" }> => a.type === "rezone");
@@ -103,6 +105,20 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
                 <ZoneIcon zone={z} size={26} />
                 <span className="zone-card__name">{info.label}</span>
                 <span className="zone-card__effect">{info.effect}</span>
+                {forecasts[z] && (
+                  <span className="zone-card__fc" data-testid={`zone-fc-${z}`}>
+                    <span className={forecasts[z].income >= 0 ? "is-up" : "is-down"}>
+                      {formatDelta(forecasts[z].income)}
+                      <span className="sr-only"> city income</span>/turn
+                    </span>
+                    {forecasts[z].population !== 0 && (
+                      <span className="zone-card__pop">
+                        {forecasts[z].population > 0 ? "+" : ""}
+                        {forecasts[z].population} pop
+                      </span>
+                    )}
+                  </span>
+                )}
                 {suggested === z && (
                   <span className="zone-card__tag" id="zone-tip">
                     Tip<span className="sr-only">: suggested for this parcel</span>
