@@ -160,3 +160,25 @@ keep-value, which shrinks as rounds run out per charge left), while easy spends 
 - Underdog ×3 salary is a strong rubber band; if it feels unfair in playtests, ×2.5 costs ~2 pp on the
   round-10 metric (≈ 66–68%).
 - 4p median turns 71 vs target 70 (see above).
+
+## City Tycoon rules (Phase C, active when `balance.city` is set)
+
+Contract: `CityConfig`, `Zone`, `CityStats` in `packages/engine/src/types.ts`. Classic rules apply unchanged when `balance.city` is absent (the frozen test fixtures).
+
+- **Parcels and districts.** City tiles are parcels. A colour group is a district.
+- **Zoning.** Buying an unzoned parcel opens `awaitBuild` with `needsZone: true`. Every `build` then carries a `zone`: residential, commercial, industrial or civic. The `zoned` event fires before the `propertyBought`/`built` events. The zone is kept on takeover and cleared when the parcel is sold back to the bank. Resorts have no zone.
+- **Rent.** City toll = the classic toll × `zones[zone].tollMultiplier`, then × `districtMultiplier` when the owner holds the whole district, then × `hubMultiplier` when that district is also all one zone.
+- **Per-turn economy.** At the start of each turn of a live player, before rolling (including turns spent on the island), the engine settles that player's city and emits `cityIncome`. `cash += net`; a negative net is capped at the player's cash and never causes debt.
+  - **Units.** Each parcel counts `level + 1` units.
+  - **Population, jobs, pollution, civic.** Population = Σ residential units × `population`. Jobs = Σ commercial and industrial units × `jobs`. Pollution and civic happiness are the units × `pollution` / `happiness`.
+  - **City happiness.** `baseHappiness` + Σ own civic happiness − Σ own pollution, plus adjacency effects.
+  - **Adjacency.** Parcels next to each other on the board, wrapping, any owner, affect each other. A residential parcel gains `adjacencyCivicHappiness` per neighbouring civic unit and loses `adjacencyPollutionHappiness` per neighbouring pollution point. Each of these is added to the owner's city happiness.
+  - **Gross income per parcel.** land price × `incomeRate` × units × modifiers:
+    - residential × clamp(happiness / base, happinessFactorMin, happinessFactorMax)
+    - commercial × clamp(population / jobs, demand bounds) × (1 + `commercialNearResidentialBonus` × adjacent residential parcels)
+    - industrial × the same demand factor × (1 + `industrialClusterBonus` × adjacent industrial parcels)
+    - civic earns 0
+    - × district / hub multipliers as for rent
+  - **Upkeep.** Σ value × `upkeepRate`. Net = gross − upkeep, rounded.
+- **Metropolis victory.** A player whose population reaches `metropolisPopulation` wins with reason `metropolis`. This is checked after every action; the existing win paths still apply.
+- **Net worth.** Unchanged (cash + invested value).

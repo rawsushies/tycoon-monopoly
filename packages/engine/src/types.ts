@@ -118,8 +118,55 @@ export interface BalanceConfig {
   groupMonopolyMinCities?: number;
   /** Resorts can be taken over for `resortTakeoverMultiplier × value`. Absent = resorts can't be taken over. */
   resortTakeoverMultiplier?: number;
+  /** City Tycoon economy (zoning, per-turn income, adjacency, districts, metropolis win). Absent = classic rules. */
+  city?: CityConfig;
   /** Per-player-count overrides, merged over the base config by `createGame`. */
   byPlayerCount?: Partial<Record<2 | 3 | 4, Partial<Omit<BalanceConfig, "byPlayerCount">>>>;
+}
+
+// ── City Tycoon (Phase C) ──
+
+/** Zoning of a city parcel. Chosen when the parcel is bought; kept on takeover. */
+export type Zone = "residential" | "commercial" | "industrial" | "civic";
+
+export interface ZoneDef {
+  /** Visitor toll multiplier for parcels in this zone. */
+  tollMultiplier: number;
+  /** Gross income per owner turn = land price × incomeRate × (level + 1), before modifiers. */
+  incomeRate: number;
+  /** Upkeep per owner turn = invested value × upkeepRate. */
+  upkeepRate: number;
+  /** Residents per building level (level + 1 counts, so a bare lot counts as 1). */
+  population: number;
+  /** Jobs per building level (commercial + industrial). Population ÷ jobs drives demand. */
+  jobs: number;
+  /** Pollution per building level (industrial); lowers happiness of adjacent parcels. */
+  pollution: number;
+  /** Happiness per building level (civic); raises happiness of adjacent parcels and the owner's city. */
+  happiness: number;
+}
+
+export interface CityConfig {
+  zones: Record<Zone, ZoneDef>;
+  /** Owner city happiness starts here (0..100 scale) before civic/pollution. */
+  baseHappiness: number;
+  /** Happiness change per adjacent civic level / per adjacent industrial pollution point (any owner). */
+  adjacencyCivicHappiness: number;
+  adjacencyPollutionHappiness: number;
+  /** Residential income × clamp(happiness / baseHappiness, happinessFactorMin, happinessFactorMax). */
+  happinessFactorMin: number;
+  happinessFactorMax: number;
+  /** Commercial/industrial income × clamp(population / jobs, demandFactorMin, demandFactorMax) (owner's city). */
+  demandFactorMin: number;
+  demandFactorMax: number;
+  /** Income bonus (fraction) for a commercial parcel per adjacent residential parcel, and industrial per adjacent industrial. */
+  commercialNearResidentialBonus: number;
+  industrialClusterBonus: number;
+  /** Owning every parcel of a district: income and toll × districtMultiplier; all one zone: × hubMultiplier on top. */
+  districtMultiplier: number;
+  hubMultiplier: number;
+  /** Win: owner's total population reaches this (checked after every action). Absent/0 = off. */
+  metropolisPopulation?: number;
 }
 
 export type FortuneEffect =
@@ -170,18 +217,27 @@ export interface PropertyState {
   level: number;
   /** Total cash invested (land + buildings); basis for takeover / sell / net worth. */
   value: number;
+  /** City parcels in city mode only. */
+  zone?: Zone;
 }
 
 /** Why a player owes money (see `awaitLiquidation`). */
 export type DebtReason = "toll" | "tax" | "fortune" | "payEach";
 
-export type WinReason = "bankruptcy" | "groupMonopoly" | "lineMonopoly" | "resortMonopoly" | "turnLimit";
+export type WinReason = "bankruptcy" | "groupMonopoly" | "lineMonopoly" | "resortMonopoly" | "turnLimit" | "metropolis";
 
 export type Phase =
   /** Current player must roll. If on the island, they may also `payBail`. */
   | { type: "awaitRoll" }
   /** Landed on an empty city/resort, or own city: may `build` up to `maxLevel`, or `skip`. */
-  | { type: "awaitBuild"; tile: TileIndex; minLevel: number; maxLevel: number }
+  | {
+      type: "awaitBuild";
+      tile: TileIndex;
+      minLevel: number;
+      maxLevel: number;
+      /** City mode: the parcel is unzoned, so every `build` must carry a `zone`. */
+      needsZone?: boolean;
+    }
   /** Just paid toll on a rival's city: may `takeover` for `price`, or `skip`. */
   | { type: "awaitTakeover"; tile: TileIndex; price: number }
   /** Standing on the jetport at the start of a turn: must `jet` to a tile (instead of rolling). */
@@ -233,7 +289,7 @@ export type RollBias = "odd" | "even" | "low" | "high";
 export type Action =
   | { type: "roll"; playerId: PlayerId; bias?: RollBias }
   /** Buy and/or build up to `level` on the tile from the awaitBuild phase. */
-  | { type: "build"; playerId: PlayerId; level: number }
+  | { type: "build"; playerId: PlayerId; level: number; zone?: Zone }
   | { type: "takeover"; playerId: PlayerId }
   | { type: "skip"; playerId: PlayerId }
   | { type: "jet"; playerId: PlayerId; tile: TileIndex }
@@ -266,7 +322,39 @@ export type GameEvent =
   | { type: "playerBankrupt"; playerId: PlayerId; creditor: PlayerId | null }
   | { type: "turnEnded"; playerId: PlayerId }
   | { type: "luckUsed"; playerId: PlayerId; bias: RollBias; remaining: number }
+  | { type: "zoned"; playerId: PlayerId; tile: TileIndex; zone: Zone }
+  /** City mode: per-turn city economy settled at the start of the owner's turn (net may be negative). */
+  | {
+      type: "cityIncome";
+      playerId: PlayerId;
+      gross: number;
+      upkeep: number;
+      net: number;
+      population: number;
+      happiness: number;
+      /** Per-parcel gross income, for floating labels. */
+      parcels: { tile: TileIndex; income: number }[];
+    }
   | { type: "gameOver"; winner: PlayerId; reason: WinReason };
+
+/** Aggregated city stats for one player (see `cityStatsOf`). */
+export interface CityStats {
+  population: number;
+  jobs: number;
+  /** 0..100-ish. */
+  happiness: number;
+  pollution: number;
+  /** population ÷ jobs clamped by demandFactorMin/Max (1 when no jobs). */
+  demand: number;
+  gross: number;
+  upkeep: number;
+  net: number;
+  zones: Record<Zone, number>;
+  /** District ids fully owned by the player. */
+  districts: string[];
+  /** Gross income per owned parcel. */
+  parcels: { tile: TileIndex; income: number }[];
+}
 
 // ───────────────────────────── API shapes ─────────────────────────────
 
