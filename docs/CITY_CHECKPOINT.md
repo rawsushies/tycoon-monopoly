@@ -13,6 +13,7 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - [x] E3 done (commit + artifact v 1797562024-d27d): rules agent = rezone action (contract committed), exploit sims, landmark freq, hard bots; web agent = full Playwright QA playthrough + fixes, rezone UI, City Tycoon branding/onboarding, traffic life, city fortune art
 - [ ] Next ideas: more maps/district variety, sound for city, perf on low-end phones, final 4000-game report, merge PR #3 → Pages at end
 - [x] E4 done (paused 3.5h by usage limit; commit + artifact v 1797576576-8226): rules = comeback rules (leader-wins 70%→≤65, 2p bankrupt 37%→≤30), 2nd map Harbor Bay, bot map-agnostic; web = desktop left-column overlap fix + layout e2e, central growing Metro skyline, construction juice, map select, day cycle
-- [ ] E5 (running 13:55 WIB): web(opus) = Metro visual quality, city audio, phone perf tier, a11y; rules(sonnet) = small tenant relief for 3/4p leader-wins, final balance table
+- [x] E5 done (artifact v 1797577940-da4f): web(opus) = Metro visual quality, city audio, phone perf tier, a11y; rules(sonnet) = small tenant relief for 3/4p leader-wins, final balance table
+- [ ] E6 (running 14:15 WIB): web = save/resume, game-over chart, bot personality bubbles; reviewer(sonnet) = engine/bots bug hunt + city fuzz test
 - [ ] FINAL (by ~03:00 WIB): full CI set, 4000-game report in balance.ts, artifact, PR #3 ready-for-review + summary; ask user before merging to main (Pages). Delete trigger trig_01BvszKGEt3siAdyUNQHTiow.
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
