@@ -5,6 +5,8 @@ import { describeEvent, type LogEntry } from "./describe";
 import { emitBeatShown, fortuneCardStyle, fxListForEvent, type Fx, type Toast } from "./fx";
 import { formatMoney } from "./format";
 import { loadSetup, playersFromSetup, resolveSeed, saveSetup, type MatchSetup } from "./setup";
+import { recordHistory, type HistoryPoint } from "./history";
+import { clearSave, newRecord, parseSave, peekSaveRound, readSaveText, replaySave, writeSave, type SaveRecord } from "./savegame";
 import { applyBeat, beatDuration, planBeats, viewFromState, type Beat, type BoardView, type Speed } from "./view";
 
 export type Screen = "title" | "setup" | "game";
@@ -27,6 +29,12 @@ interface GameStore {
   inspectTile: number | null;
   logOpen: boolean;
   lastError: string | null;
+  /** Config + actions of the live match, persisted after every action; null for fixtures. */
+  record: SaveRecord | null;
+  /** Round of the stored match the title screen can continue, or null. */
+  savedRound: number | null;
+  /** Net worth / population per round, for the game-over chart. */
+  history: HistoryPoint[];
 
   goTo: (screen: Screen) => void;
   /** `seed` overrides the setup's (blank = random) seed, so a preview on the setup screen matches the match. */
@@ -37,6 +45,10 @@ interface GameStore {
   inspect: (tile: number | null) => void;
   toggleLog: (open?: boolean) => void;
   dismissToast: (id: number) => void;
+  /** Rebuilds the stored match by replaying its actions; false (and a toast) when it can't. */
+  resumeMatch: () => boolean;
+  /** Title screen: drops a save that can no longer be loaded, with a toast. */
+  checkSave: () => void;
 }
 
 let uid = 1;
@@ -161,6 +173,18 @@ export const useGameStore = create<GameStore>()((set, get) => {
     beatTimer = null;
   };
 
+  const showToast = (toast: Omit<Toast, "id">, ms: number) => {
+    const t: Toast = { id: uid++, ...toast };
+    set({ toasts: [...get().toasts, t].slice(-3) });
+    setTimeout(() => get().dismissToast(t.id), ms);
+  };
+
+  const discardSave = () => {
+    clearSave();
+    set({ savedRound: null });
+    showToast({ title: "Saved match discarded", text: "It was made with different rules or got damaged", tone: "alert" }, 4000);
+  };
+
   return {
     screen: "title",
     setup: loadSetup(),
@@ -176,6 +200,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     inspectTile: null,
     logOpen: false,
     lastError: null,
+    record: null,
+    savedRound: peekSaveRound(),
+    history: [],
 
     goTo: (screen) => set({ screen }),
 
@@ -183,7 +210,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
       saveSetup(setup);
       const game = createMatch(setup.seed.trim() ? resolveSeed(setup.seed) : (seed ?? resolveSeed(setup.seed)), playersFromSetup(setup), setup.mapId);
       get().loadState(game);
-      set({ setup, log: [{ id: uid++, text: "Let the dice roll! Good luck, tycoons.", color: "#8a7fb0", round: 1 }] });
+      const record = newRecord(game, game.map.id);
+      writeSave(record, game);
+      set({ setup, record, savedRound: game.round, history: recordHistory([], game), log: [{ id: uid++, text: "Let the dice roll! Good luck, tycoons.", color: "#8a7fb0", round: 1 }] });
     },
 
     loadState: (game) => {
@@ -199,6 +228,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
         toasts: [],
         inspectTile: null,
         lastError: null,
+        record: null,
+        history: recordHistory([], game),
       });
     },
 
@@ -211,8 +242,22 @@ export const useGameStore = create<GameStore>()((set, get) => {
         console.warn("[dice-dynasty] rejected action", action, result.error);
         return false;
       }
+      const record = get().record;
+      let savedRound = get().savedRound;
+      if (record) {
+        record.actions.push(action);
+        if (result.state.phase.type === "gameOver") {
+          clearSave();
+          savedRound = null;
+        } else {
+          writeSave(record, result.state);
+          savedRound = result.state.round;
+        }
+      }
       set({
         game: result.state,
+        savedRound,
+        history: recordHistory(get().history, result.state),
         beats: [...get().beats, ...planBeats(result.events, result.state.map.tiles.length)],
         lastError: null,
         inspectTile: null,
@@ -234,6 +279,34 @@ export const useGameStore = create<GameStore>()((set, get) => {
     inspect: (tile) => set({ inspectTile: tile }),
     toggleLog: (open) => set({ logOpen: open ?? !get().logOpen }),
     dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
+
+    resumeMatch: () => {
+      const parsed = parseSave(readSaveText());
+      if (!parsed) {
+        set({ savedRound: null });
+        return false;
+      }
+      let history: HistoryPoint[] = [];
+      const result = parsed.ok ? replaySave(parsed.save, (state) => (history = recordHistory(history, state))) : parsed;
+      if (!result.ok) {
+        discardSave();
+        return false;
+      }
+      // Jump straight to the final state: no beats, no animations.
+      get().loadState(result.state);
+      set({
+        record: result.record,
+        savedRound: result.state.round,
+        history,
+        log: [{ id: uid++, text: `Welcome back! Round ${result.state.round} continues.`, color: "#8a7fb0", round: result.state.round }],
+      });
+      return true;
+    },
+
+    checkSave: () => {
+      const parsed = parseSave(readSaveText());
+      if (parsed && !parsed.ok) discardSave();
+    },
   };
 });
 

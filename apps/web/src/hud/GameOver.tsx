@@ -5,6 +5,7 @@ import { formatMoney } from "../game/format";
 import { winReasonText, winReasonTitle } from "../game/labels";
 import { selectIdle, useGameStore } from "../game/store";
 import { useHudStore } from "./hudStore";
+import { NetWorthChart } from "./NetWorthChart";
 import { personalityFor } from "./lib/quips";
 import { landmarksOwned, totalLandmarks } from "./lib/stats";
 
@@ -39,6 +40,7 @@ export function GameOver() {
   const startMatch = useGameStore((s) => s.startMatch);
   const goTo = useGameStore((s) => s.goTo);
   const stats = useHudStore((s) => s.stats);
+  const history = useGameStore((s) => s.history);
   if (!game?.winner || !idle) return null;
   const winner = game.players.find((p) => p.id === game.winner?.playerId);
   const ranking = game.players
@@ -139,6 +141,8 @@ export function GameOver() {
             )}
           </div>
         </dl>
+
+        <NetWorthChart game={game} history={history} />
 
         <div className="gameover-card__actions">
           <button type="button" className="btn btn--ghost" onClick={() => goTo("setup")}>

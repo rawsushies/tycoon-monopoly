@@ -61,6 +61,9 @@ export function botPersonality(seed: number, playerIds: readonly PlayerId[], pla
   return bots.personalityOf(stub, playerId);
 }
 
+/** The city-strategy personality of a seat in a live match. */
+export const personalityOfPlayer = (state: GameState, playerId: PlayerId): Personality => bots.personalityOf(state, playerId);
+
 export const PERSONALITY_INFO: Record<Personality, { label: string; blurb: string }> = {
   mayor: { label: "Mayor", blurb: "homes & parks" },
   merchant: { label: "Merchant", blurb: "shops first" },

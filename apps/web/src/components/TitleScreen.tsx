@@ -1,10 +1,16 @@
+import { useEffect } from "react";
 import { useGameStore } from "../game/store";
+import { Toasts } from "../hud/Toasts";
 import { Avatar } from "./Avatar";
 import { Dice2D } from "./Dice2D";
 import { SEAT_COLORS } from "../game/constants";
 
 export function TitleScreen() {
   const goTo = useGameStore((s) => s.goTo);
+  const savedRound = useGameStore((s) => s.savedRound);
+  const resumeMatch = useGameStore((s) => s.resumeMatch);
+  const checkSave = useGameStore((s) => s.checkSave);
+  useEffect(() => checkSave(), [checkSave]);
   return (
     <main className="screen title-screen">
       <div className="bubbles" aria-hidden="true">
@@ -30,11 +36,24 @@ export function TitleScreen() {
             </span>
           ))}
         </div>
-        <button type="button" className="btn btn--big btn--gold" onClick={() => goTo("setup")} data-testid="play-button">
-          Play
-        </button>
+        <div className="title-actions">
+          {savedRound !== null && (
+            <button type="button" className="btn btn--big btn--gold" onClick={() => resumeMatch()} data-testid="continue-button" autoFocus>
+              Continue match <small className="title-actions__round">(Round {savedRound})</small>
+            </button>
+          )}
+          <button
+            type="button"
+            className={savedRound !== null ? "btn btn--ghost" : "btn btn--big btn--gold"}
+            onClick={() => goTo("setup")}
+            data-testid="play-button"
+          >
+            {savedRound !== null ? "New match" : "Play"}
+          </button>
+        </div>
         <p className="title-foot">Single player vs three rival mayors · no sign-up</p>
       </div>
+      <Toasts />
     </main>
   );
 }

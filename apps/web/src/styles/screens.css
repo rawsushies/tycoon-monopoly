@@ -185,6 +185,16 @@
 .title-crew__member {
   animation: float-y 1.6s ease-in-out infinite;
 }
+.title-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.title-actions__round {
+  font-size: 0.7em;
+  opacity: 0.85;
+}
 .title-foot {
   margin: 0;
   font-size: 13px;

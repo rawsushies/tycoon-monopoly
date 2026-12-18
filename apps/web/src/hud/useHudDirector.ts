@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { GameEvent, GameState, PlayerId } from "@dd/engine";
+import type { GameEvent, GameState, PlayerId, Zone } from "@dd/engine";
 import { onBeatShown } from "../game/fx";
 import { cityStatsOf, metropolisTarget } from "../game/city";
 import { winReasonTitle } from "../game/labels";
@@ -7,6 +7,8 @@ import { selectIdle, useGameStore } from "../game/store";
 import { useHudStore } from "./hudStore";
 import { personalityFor, pickQuip, QUIP_MOOD, QuipLimiter, type QuipKind, type QuipPriority } from "./lib/quips";
 import { isBigToll, recordEvent } from "./lib/stats";
+import { voiceLine, type VoiceMove } from "./lib/voice";
+import { personalityOfPlayer } from "../game/engineAdapter";
 import { detectThreats, newThreats, type Threat } from "./lib/threats";
 
 declare global {
@@ -62,6 +64,20 @@ export function useHudDirector(): void {
       counters.current.set(key, n + 1);
       useHudStore.getState().say(playerId, pickQuip(personalityFor(player.name, botIndex), kind, n + botIndex), QUIP_MOOD[kind]);
     };
+    /** A bot explains its own city move, in character (rate-limited like other quips). */
+    const explain = (g: GameState, playerId: PlayerId, move: VoiceMove, tile: number, zone: Zone | null, priority: QuipPriority): boolean => {
+      const player = playerOf(g, playerId);
+      if (!player?.isBot) return false;
+      if (!limiter.current.allow(performance.now(), playerId, `voice:${move}`, priority)) return false;
+      const def = g.map.tiles[tile];
+      const group = def?.kind === "city" ? g.map.groups.find((gr) => gr.id === def.group) : undefined;
+      const key = `${playerId}:voice:${move}`;
+      const n = counters.current.get(key) ?? 0;
+      counters.current.set(key, n + 1);
+      const text = voiceLine(personalityOfPlayer(g, playerId), move, zone, group?.name ?? def?.name ?? "this block", n + tile);
+      useHudStore.getState().say(playerId, text, move === "takeover" ? "smug" : "happy");
+      return true;
+    };
     /** One other bot reacts to something a rival did. */
     const witness = (g: GameState, except: PlayerId[], kind: QuipKind, priority: QuipPriority) => {
       const other = g.players.find((p) => p.isBot && !p.bankrupt && !except.includes(p.id));
@@ -107,7 +123,7 @@ export function useHudDirector(): void {
               { kind: "takeover", title: "MINE!", subtitle: `${name(event.playerId)} took ${g.map.tiles[event.tile]?.name ?? "it"} from ${name(event.from)}`, color: colorOf(event.playerId) },
               1900,
             );
-            speak(g, event.playerId, "takeoverWin", "high");
+            if (!explain(g, event.playerId, "takeover", event.tile, g.properties[event.tile]?.zone ?? null, "high")) speak(g, event.playerId, "takeoverWin", "high");
             speak(g, event.from, "takeoverLose", "high");
           }
           break;
@@ -118,6 +134,12 @@ export function useHudDirector(): void {
             if (event.creditor) speak(g, event.creditor, "bustWitness", "high");
             else witness(g, [event.playerId], "bustWitness", "normal");
           }
+          break;
+        case "zoned":
+          if (!quiet) explain(g, event.playerId, "zone", event.tile, event.zone, "low");
+          break;
+        case "rezoned":
+          if (!quiet) explain(g, event.playerId, "rezone", event.tile, event.to, "normal");
           break;
         case "sentToIsland":
           if (!quiet) speak(g, event.playerId, "island", "low");
