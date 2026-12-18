@@ -118,4 +118,59 @@ export const harborBay: MapDef = {
 };
 // Districts: kelp 3, sand 2, lantern 4, coral 3 (split by the gala corner), fog 2, tide 3 (split by the jetport), beacon 3.
 
-export const maps: MapDef[] = [sunnyMetro, harborBay];
+/**
+ * Third map: a cosy mountain-forest town. Many 2-parcel districts, one big 4-parcel district (Old Pine Ridge),
+ * all four resorts clustered (two on the bottom side, two on the top), the tax on the last side.
+ */
+export const mapleHollow: MapDef = {
+  id: "maple-hollow",
+  name: "Maple Hollow",
+  sideLength: 8,
+  groups: [
+    { id: "acorn", name: "Acorn Alley", color: "#a0713a" },
+    { id: "fern", name: "Fernwood Fold", color: "#3f9b5f" },
+    { id: "birch", name: "Birchbark Bend", color: "#7fb7d6" },
+    { id: "moss", name: "Mosslight Mews", color: "#8aa83a" },
+    { id: "amber", name: "Amberleaf Arbor", color: "#ef8a1d" },
+    { id: "pine", name: "Old Pine Ridge", color: "#1f7a6d" },
+    { id: "thistle", name: "Thistledown Terrace", color: "#b05fc9" },
+    { id: "ember", name: "Emberglow Edge", color: "#d9455b" },
+    { id: "summit", name: "Summit Steps", color: "#3b4fa8" },
+  ],
+  tiles: [
+    { kind: "start", name: "Payday Plaza" },
+    city("Hazelnut Hatch", "acorn", 80_000),
+    city("Chestnut Chase", "acorn", 90_000),
+    { kind: "fortune", name: "Fortune" },
+    resort("Lumberjack Lodge", 250_000),
+    resort("Pinecone Peak Lift", 260_000),
+    city("Fiddlehead Foot", "fern", 130_000),
+    city("Bracken Barn", "fern", 140_000),
+    { kind: "island", name: "Snooze Island" },
+    city("Dewdrop Dell", "birch", 160_000),
+    city("Silverbark Stile", "birch", 170_000),
+    { kind: "fortune", name: "Fortune" },
+    city("Lichen Landing", "moss", 190_000),
+    city("Mushroom Meadow", "moss", 200_000),
+    city("Maple Syrup Square", "amber", 230_000),
+    city("Sugarbush Strand", "amber", 240_000),
+    { kind: "gala", name: "Grand Gala" },
+    city("Spruce Spire", "pine", 220_000),
+    city("Cedar Cove", "pine", 230_000),
+    city("Hemlock Hollow", "pine", 245_000),
+    city("Larch Lookout", "pine", 255_000),
+    { kind: "fortune", name: "Fortune" },
+    resort("Hot Spring Haven", 300_000),
+    resort("Wildflower Whistlestop", 310_000),
+    { kind: "jetport", name: "Jet Port" },
+    city("Thistle Thicket", "thistle", 290_000),
+    city("Foxglove Fields", "thistle", 310_000),
+    { kind: "tax", name: "Coin Customs" },
+    city("Cinder Crest", "ember", 340_000),
+    city("Hearthstone Heights", "ember", 360_000),
+    city("Skyfall Saddle", "summit", 400_000),
+    city("Eagle's Eyrie", "summit", 440_000),
+  ],
+};
+
+export const maps: MapDef[] = [sunnyMetro, harborBay, mapleHollow];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { harborBay, maps, sunnyMetro } from "./maps";
+import { harborBay, mapleHollow, maps, sunnyMetro } from "./maps";
 
 describe.each(maps.map((m) => [m.id, m] as const))("map %s", (_id, map) => {
   const tiles = map.tiles;
@@ -45,5 +45,13 @@ describe("map catalogue", () => {
     const sunnyNames = new Set(sunnyMetro.tiles.filter((t) => t.kind === "city" || t.kind === "resort").map((t) => t.name));
     expect(harborBay.tiles.filter((t) => (t.kind === "city" || t.kind === "resort") && sunnyNames.has(t.name))).toEqual([]);
     expect(harborBay.groups.map((g) => g.id).filter((id) => sunnyMetro.groups.some((g) => g.id === id))).toEqual([]);
+  });
+
+  it("Maple Hollow has its own names and one 4-parcel district", () => {
+    const others = new Set([...sunnyMetro.tiles, ...harborBay.tiles].filter((t) => t.kind === "city" || t.kind === "resort").map((t) => t.name));
+    expect(mapleHollow.tiles.filter((t) => (t.kind === "city" || t.kind === "resort") && others.has(t.name))).toEqual([]);
+    const sizes = mapleHollow.groups.map((g) => mapleHollow.tiles.filter((t) => t.kind === "city" && t.group === g.id).length);
+    expect(sizes.filter((n) => n === 4)).toHaveLength(1);
+    expect(sizes.filter((n) => n === 2).length).toBeGreaterThanOrEqual(6);
   });
 });
