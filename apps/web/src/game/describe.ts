@@ -62,7 +62,7 @@ export function describeEvent(event: GameEvent, state: GameState): string | null
       if (event.grant && event.net === 0) return `Council grant for ${name(event.playerId)}: +${formatMoney(event.grant)}`;
       return event.net === 0
         ? null
-        : `${event.grant ? `Council grant +${formatMoney(event.grant)} · ` : ""}City ${event.net > 0 ? "income" : "upkeep"} for ${name(event.playerId)}: ${event.net > 0 ? "+" : "−"}${formatMoney(Math.abs(event.net))} (pop ${event.population}, mood ${Math.round(event.happiness)})`;
+        : `${event.grant ? `Council grant +${formatMoney(event.grant)} · ` : ""}City ${event.net > 0 ? "income" : "upkeep"} for ${name(event.playerId)}: ${event.net > 0 ? "+" : "−"}${formatMoney(Math.abs(event.net))} (pop ${event.population}, mood ${Math.round(event.happiness)}${event.levy ? `, leader levy −${formatMoney(event.levy)}` : ""})`;
     case "gameOver":
       return `${name(event.winner)} wins — ${winReasonTitle(event.reason)}!`;
   }

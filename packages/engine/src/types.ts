@@ -177,6 +177,8 @@ export interface CityConfig {
   councilGrantPerRound?: number;
   /** Comeback: tolls paid by the strictly poorest to the strictly richest live player × (1 − this). Absent/0 = off. */
   tenantReliefRate?: number;
+  /** Comeback: the strictly richest live player pays this × their gross city income at the start of their turn. Absent/0 = off. */
+  leaderLevyRate?: number;
 }
 
 export type FortuneEffect =
@@ -357,6 +359,8 @@ export type GameEvent =
       parcels: { tile: TileIndex; income: number }[];
       /** City council grant paid this turn (comeback; already in cash, not part of `net`). */
       grant?: number;
+      /** Leader levy paid this turn (comeback; already subtracted from `net`). */
+      levy?: number;
     }
   | { type: "gameOver"; winner: PlayerId; reason: WinReason };
 

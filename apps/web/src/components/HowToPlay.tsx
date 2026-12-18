@@ -175,6 +175,11 @@ export function HowToPlay({ balance, onClose }: { balance?: BalanceConfig; onClo
                   <strong>Council grant:</strong> if you are the poorest mayor, the council sends you {formatMoney(c.councilGrantPerRound)} × the round number each turn.
                 </p>
               ) : null}
+              {c.leaderLevyRate ? (
+                <p>
+                  <strong>Leader levy:</strong> the richest mayor hands {Math.round(c.leaderLevyRate * 100)}% of their city income back to the council each turn.
+                </p>
+              ) : null}
               {b.underdogSalaryMultiplier ? (
                 <p>The poorest mayor also collects {times(b.underdogSalaryMultiplier)} the lap salary. Comebacks are real.</p>
               ) : null}

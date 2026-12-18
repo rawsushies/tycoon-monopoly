@@ -20,9 +20,16 @@ function demandText(population: number, jobs: number): string {
 export const INCOME_ANNOUNCE_GAP_MS = 12_000;
 
 /** Short spoken summary of a city-income settlement. Pure: exported for tests. */
-export function incomeAnnouncement(e: { net: number; population: number; happiness: number; grant?: number }): string {
+export function incomeAnnouncement(e: {
+  net: number;
+  population: number;
+  happiness: number;
+  grant?: number;
+  levy?: number;
+}): string {
   const grant = (e.grant ?? 0) > 0 ? `, council grant ${formatMoney(e.grant ?? 0)}` : "";
-  return `Your city earned ${formatDelta(e.net)} this turn. Population ${e.population}, happiness ${Math.round(e.happiness)}${grant}.`;
+  const levy = (e.levy ?? 0) > 0 ? `, leader levy ${formatMoney(e.levy ?? 0)}` : "";
+  return `Your city earned ${formatDelta(e.net)} this turn. Population ${e.population}, happiness ${Math.round(e.happiness)}${grant}${levy}.`;
 }
 
 /** Polite, throttled live region for the human's own city income. */

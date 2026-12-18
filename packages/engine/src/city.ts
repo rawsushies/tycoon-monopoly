@@ -259,8 +259,9 @@ export function settleCity(ctx: Ctx): void {
   const st = cityStatsOf(s, p.id);
   const grant = councilGrantOf(s, p.id);
   if (st.parcels.length === 0 && grant === 0) return;
+  const levy = leaderLevyOf(s, p.id, st.gross);
   p.cash += grant;
-  const net = Math.max(st.net, -p.cash);
+  const net = Math.max(st.net - levy, -p.cash);
   p.cash += net;
   emit(ctx, {
     type: "cityIncome",
@@ -272,7 +273,15 @@ export function settleCity(ctx: Ctx): void {
     happiness: st.happiness,
     parcels: st.parcels,
     ...(grant > 0 ? { grant } : {}),
+    ...(levy > 0 ? { levy } : {}),
   });
+}
+
+/** Leader levy `playerId` would pay at the start of their turn now: round(rate × gross city income) if strictly richest, else 0. */
+export function leaderLevyOf(state: GameState, playerId: PlayerId, gross = cityStatsOf(state, playerId).gross): number {
+  const rate = state.balance.city?.leaderLevyRate ?? 0;
+  if (rate <= 0 || gross <= 0 || leaderOf(state) !== playerId) return 0;
+  return Math.round(rate * gross);
 }
 
 /** City council grant `playerId` would collect at the start of their turn now (0 unless strictly poorest). */

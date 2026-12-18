@@ -29,6 +29,8 @@ const CITY: CityConfig = {
   // Comeback: the strictly poorest live player gets a council grant of 10K × round at the start of each turn.
   // (Tenant relief exists too — `tenantReliefRate` — but is off: it flattened 4p bankruptcies below 10%.)
   councilGrantPerRound: 10_000,
+  // Comeback: the strictly richest live player pays half of their gross city income as a leader levy.
+  leaderLevyRate: 0.5,
 };
 
 /**
@@ -135,6 +137,20 @@ const CITY: CityConfig = {
  *   zone mix R/C/I/civic    42/11/31/15           45/12/28/15           41/11/32/15
  *   landmarks / game        1.14                  1.73                  2.16
  * Open: 4p round-10 leader stays ~70% (best compromise kept: no relief); maxSteps hits 0.
+ * City Tycoon pass 7, 2026-12-18 — leader levy (taxes size, not poverty), seed 1, all-normal, 4000 games
+ * (before = pass 6). Chosen: leaderLevyRate 0.5 for every player count (strict leader pays 50% of gross city income).
+ * 4p sweep (r10 leader / bankruptcy): base 69.7 / 14.0 · levy 0.4 66.5 / 14.7 · levy 0.5 64.4 / 14.6 ·
+ *   property tax 1% of leader's parcel value 67.9 / 13.8 · big-city upkeep ×(1 + 0.5 × parcels) 67.9 / 15.9.
+ *                          2p                    3p                    4p
+ *   turns median            35                    55                    65
+ *   bankruptcy              26.8                  11.0                  14.6
+ *   group / line monopoly   18.8 / 14.0           22.8 / 15.1           23.9 / 15.2
+ *   metropolis              17.4                  16.2                  14.0
+ *   turn limit / resort     11.8 / 11.3           22.1 / 12.8           20.2 / 12.1
+ *   seat spread (pp)         1.4                   1.0                   0.8
+ *   round-10 leader wins    61.8                  60.9                  64.4
+ * Bot ladder (4p, 2000, rotated): hard vs 3 normal 34.5%. maxSteps 0.
+ * (The all-maps table below predates the levy.)
  * All maps, final check 2026-12-18 (4000 games each, seed 1; win %; maxSteps 0 everywhere):
  *   map / players     turns  bankr  group  line  metro  resort  limit  seat-spread  zone R/I %
  *   sunny-metro 2p      34   25.7   20.3  15.7   18.6   11.1    8.7    2.2        43/31

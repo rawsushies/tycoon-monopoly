@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjacentParcels, cityStatsOf, isCityMode, parcelIncome } from "./city";
+import { adjacentParcels, cityStatsOf, isCityMode, leaderLevyOf, parcelIncome } from "./city";
 import { applyAction, getLegalActions, tollFor } from "./engine";
 import { act, card, deepFreeze, game, patch, roll, setup, types } from "./testkit";
 import type { CityConfig, FortuneCard, GameEvent, GameState, PlayerId, PropertyState } from "./types";
@@ -459,6 +459,35 @@ describe("comeback: city council grant", () => {
     expect(types(toA({}, 1_000_000, 0).events)).not.toContain("cityIncome");
     const plain = toA({ 1: { owner: "a", zone: "residential" } }, 3_000_000);
     expect(plain.events.find((e) => e.type === "cityIncome")).not.toHaveProperty("grant");
+  });
+});
+
+describe("comeback: leader levy", () => {
+  const toA = (aCash: number, rate = 0.5, zone: "residential" | "civic" = "residential") => {
+    const base = cityGame(2, { balance: { city: { ...TEST_CITY, leaderLevyRate: rate } } });
+    const s = patch(setup(base, { who: 1, at: 5, dice: [1, 2], props: { 1: { owner: "a", zone } } }), (d) => void (d.players[0]!.cash = aCash));
+    return roll(deepFreeze(s));
+  };
+  const income = (r: ReturnType<typeof toA>) => r.events.find((e) => e.type === "cityIncome") as Extract<GameEvent, { type: "cityIncome" }>;
+
+  it("the strictly richest player pays round(rate × gross city income), subtracted from net", () => {
+    const off = income(toA(3_000_000, 0));
+    expect(off).not.toHaveProperty("levy");
+    expect(off.gross).toBeGreaterThan(0);
+    const res = toA(3_000_000);
+    const ev = income(res);
+    const levy = Math.round(0.5 * off.gross);
+    expect(ev).toMatchObject({ gross: off.gross, upkeep: off.upkeep, levy, net: off.gross - off.upkeep - levy });
+    expect(res.state.players[0]!.cash).toBe(3_000_000 + off.gross - off.upkeep - levy);
+  });
+
+  it("nothing for a non-leader, on a tie (shared strict-leader rule), or without gross income", () => {
+    expect(income(toA(1_000_000))).not.toHaveProperty("levy");
+    const s = cityGame(2, { balance: { city: { ...TEST_CITY, leaderLevyRate: 0.5 } } });
+    expect(leaderLevyOf(s, "a", 100_000)).toBe(0); // tie at the start
+    const rich = patch(s, (d) => void (d.players[0]!.cash += 1));
+    expect(leaderLevyOf(rich, "a", 100_000)).toBe(50_000);
+    expect(leaderLevyOf(rich, "a", 0)).toBe(0);
   });
 });
 

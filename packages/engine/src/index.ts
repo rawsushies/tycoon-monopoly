@@ -18,6 +18,7 @@ export {
   underdogOf,
   leaderOf,
   councilGrantOf,
+  leaderLevyOf,
   tollReliefFactor,
   mergeBalance,
   tollEscalation,
