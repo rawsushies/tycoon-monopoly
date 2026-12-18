@@ -9,5 +9,7 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - [x] B bots/sim first pass + tuning pass 2 (cf24194). Later: civic rarely chosen (2%), 4000-game runs 2/3/4p
 - [x] C web (pushed)
 - [x] D integrated, CI set green, PR #3 draft (subscribed), artifact updated v 1797558860-8670. Pages deploys on merge to main (ask/merge at end).
-- [ ] E2 (running 10:00 WIB): web agent = 3D-dominance pass (bigger skyline, phone board space, district visuals); rules agent = city fortune effects, district-gated landmark, civic appeal, 4000-game sims
+- [x] E2 done (committed, artifact v 1797560108-0b51): web agent = 3D-dominance pass (bigger skyline, phone board space, district visuals); rules agent = city fortune effects, district-gated landmark, civic appeal, 4000-game sims
+- [ ] E3 (running 09:20 WIB): rules agent = rezone action (contract committed), exploit sims, landmark freq, hard bots; web agent = full Playwright QA playthrough + fixes, rezone UI, City Tycoon branding/onboarding, traffic life, city fortune art
+- [ ] Next ideas: more maps/district variety, sound for city, perf on low-end phones, final 4000-game report, merge PR #3 → Pages at end
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
