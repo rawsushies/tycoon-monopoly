@@ -15,5 +15,10 @@ export const fortuneDeck: FortuneCard[] = [
   { id: "zoning-grant", title: "Zoning Board Grant", text: "The council loves your plans. Collect 120K.", effect: { type: "gainCash", amount: 120_000 } },
   { id: "ribbon", title: "Ribbon Cutting", text: "Your new plaza opens. Every rival sends 40K in congratulations.", effect: { type: "collectFromEach", amount: 40_000 } },
   { id: "permit-fee", title: "Permit Paperwork", text: "Building permits pile up. Pay 80K in fees.", effect: { type: "payCash", amount: 80_000 } },
+  // City Tycoon cards: only in the deck when `balance.city` is set (the engine drops them otherwise).
+  { id: "boom-town", title: "Boom Town", text: "Your skyline is the talk of the region. Collect twice your city's gross income.", effect: { type: "cityBoom", multiplier: 2 } },
+  { id: "tourist-wave", title: "Tourist Wave", text: "Visitors pour in. Collect your city's gross income once more.", effect: { type: "cityBoom", multiplier: 1 } },
+  { id: "smog-audit", title: "Smog Audit", text: "Inspectors check your chimneys. Pay 40K per industrial building level.", effect: { type: "smogFine", perUnit: 40_000 } },
+  { id: "street-fair", title: "Street Fair", text: "Your parks and plazas host a fair. Collect 60K per civic building level.", effect: { type: "festival", perUnit: 60_000 } },
   { id: "renovate", title: "Renovation Grant", text: "Upgrade one of your cities for free.", effect: { type: "freeUpgrade" } },
 ];

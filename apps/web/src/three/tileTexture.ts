@@ -13,7 +13,11 @@ export interface TileFace {
   corner: boolean;
   /** City mode: zoned parcels get a zone pattern on the lot and a glyph badge. */
   zone?: Zone;
+  /** Where the building lot sits: back half (rows) or outer half (side columns). */
+  lot?: LotSide;
 }
+
+export type LotSide = "back" | "left" | "right";
 
 /** Zone ground pattern inside the lot (dots / stripes / hatching / leaves), so zones read without colour. */
 function drawZonePattern(ctx: CanvasRenderingContext2D, zone: Zone, x: number, y: number, w: number, h: number) {
@@ -82,6 +86,25 @@ function drawZoneBadge(ctx: CanvasRenderingContext2D, zone: Zone, cx: number, cy
 }
 
 const SIZE = 256;
+/** Width of the building strip on side-column tiles (texture px of 256). */
+const SIDE_LOT_W = 84;
+
+/** Caption pill ("1.2M", "Buy 300K") centred at (cx, cy), shrunk to fit `maxW`. */
+function drawCaption(ctx: CanvasRenderingContext2D, caption: string, owner: string | null, cx: number, cy: number, maxW: number) {
+  let size = 30;
+  ctx.font = `800 ${size}px ${FONT_STACK}`;
+  while (size > 16 && ctx.measureText(caption).width + 24 > maxW) {
+    size -= 2;
+    ctx.font = `800 ${size}px ${FONT_STACK}`;
+  }
+  const w = Math.min(maxW, ctx.measureText(caption).width + 30);
+  const h = size + 8;
+  roundRect(ctx, cx - w / 2, cy - h / 2, w, h, h / 2);
+  ctx.fillStyle = owner ?? tint(PALETTE.ink, 0.86);
+  ctx.fill();
+  ctx.fillStyle = owner ? PALETTE.white : PALETTE.ink;
+  ctx.fillText(caption, cx, cy + 1);
+}
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -131,16 +154,29 @@ export function makeTileTexture(face: TileFace): CanvasTexture {
   ctx.fillStyle = face.owner ? tint(face.owner, 0.82) : PALETTE.tile;
   ctx.fillRect(0, 0, SIZE, SIZE);
 
-  // The back ~45% is a soft "lot" in the accent colour where buildings / props stand.
-  const lotH = 112;
-  roundRect(ctx, 14, 14, SIZE - 28, lotH, 30);
-  ctx.fillStyle = tint(face.accent, face.owner ? 0.35 : 0.5);
-  ctx.fill();
-  if (face.zone) drawZonePattern(ctx, face.zone, 14, 14, SIZE - 28, lotH);
-  roundRect(ctx, 14, 14, SIZE - 28, 22, 11);
-  ctx.fillStyle = face.accent;
-  ctx.fill();
-  if (face.zone) drawZoneBadge(ctx, face.zone, 44, 66, 22);
+  const lot = face.lot ?? "back";
+  if (lot === "back") {
+    // The back ~45% is a soft "lot" in the accent colour where buildings / props stand.
+    const lotH = 112;
+    roundRect(ctx, 14, 14, SIZE - 28, lotH, 30);
+    ctx.fillStyle = tint(face.accent, face.owner ? 0.35 : 0.5);
+    ctx.fill();
+    if (face.zone) drawZonePattern(ctx, face.zone, 14, 14, SIZE - 28, lotH);
+    roundRect(ctx, 14, 14, SIZE - 28, 22, 11);
+    ctx.fillStyle = face.accent;
+    ctx.fill();
+    if (face.zone) drawZoneBadge(ctx, face.zone, 44, 66, 22);
+  } else {
+    // Side columns: the lot is a strip along the outer edge; the name sits on the inner half.
+    const lx = lot === "left" ? 14 : SIZE - 14 - SIDE_LOT_W;
+    roundRect(ctx, lx, 14, SIDE_LOT_W, SIZE - 28, 30);
+    ctx.fillStyle = tint(face.accent, face.owner ? 0.35 : 0.5);
+    ctx.fill();
+    if (face.zone) drawZonePattern(ctx, face.zone, lx, 14, SIDE_LOT_W, SIZE - 28);
+    roundRect(ctx, lot === "left" ? 14 : SIZE - 36, 14, 22, SIZE - 28, 11);
+    ctx.fillStyle = face.accent;
+    ctx.fill();
+  }
 
   if (face.owner) {
     ctx.lineWidth = 14;
@@ -152,21 +188,25 @@ export function makeTileTexture(face: TileFace): CanvasTexture {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `800 40px ${FONT_STACK}`;
-  const lines = wrap(ctx, face.name, SIZE - 36);
-  const size = fitFont(ctx, lines, SIZE - 36, lines.length > 1 ? 36 : 42);
-  ctx.fillStyle = PALETTE.ink;
-  const nameTop = lotH + 14 + (lines.length > 1 ? size * 0.75 : size * 0.95);
-  lines.forEach((line, i) => ctx.fillText(line, SIZE / 2, nameTop + i * size * 1.02));
-
-  if (face.caption) {
-    const pillY = SIZE - 44;
-    ctx.font = `800 30px ${FONT_STACK}`;
-    const w = Math.min(SIZE - 32, ctx.measureText(face.caption).width + 30);
-    roundRect(ctx, SIZE / 2 - w / 2, pillY - 19, w, 38, 19);
-    ctx.fillStyle = face.owner ?? tint(PALETTE.ink, 0.86);
-    ctx.fill();
-    ctx.fillStyle = face.owner ? PALETTE.white : PALETTE.ink;
-    ctx.fillText(face.caption, SIZE / 2, pillY + 1);
+  if (lot === "back") {
+    const lotH = 112;
+    const lines = wrap(ctx, face.name, SIZE - 36);
+    const size = fitFont(ctx, lines, SIZE - 36, lines.length > 1 ? 36 : 42);
+    ctx.fillStyle = PALETTE.ink;
+    const nameTop = lotH + 14 + (lines.length > 1 ? size * 0.75 : size * 0.95);
+    lines.forEach((line, i) => ctx.fillText(line, SIZE / 2, nameTop + i * size * 1.02));
+    if (face.caption) drawCaption(ctx, face.caption, face.owner, SIZE / 2, SIZE - 44, SIZE - 32);
+  } else {
+    const textW = SIZE - 28 - SIDE_LOT_W - 6;
+    const cx = lot === "left" ? SIZE - 14 - textW / 2 : 14 + textW / 2;
+    const words = face.name.split(" ");
+    const lines = words.length > 2 ? wrap(ctx, face.name, textW) : words;
+    const size = fitFont(ctx, lines, textW, 46);
+    ctx.fillStyle = PALETTE.ink;
+    const top = 92 - ((lines.length - 1) * size * 1.02) / 2;
+    lines.forEach((line, i) => ctx.fillText(line, cx, top + i * size * 1.02));
+    if (face.zone) drawZoneBadge(ctx, face.zone, cx, 34, 18);
+    if (face.caption) drawCaption(ctx, face.caption, face.owner, cx, SIZE - 44, textW + 6);
   }
 
   const texture = new CanvasTexture(canvas);

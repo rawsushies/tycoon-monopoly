@@ -118,6 +118,10 @@ export function Celebrations({ positionOf }: { positionOf: (tile: number) => [nu
       return out.set(x, y, z);
     };
 
+    const isHuman = (id: string) => useGameStore.getState().game?.players.find((p) => p.id === id)?.isBot === false;
+    const focusOn = (x: number, z: number) => {
+      cameraFx.focus = { x, z, until: nowS() + 1.4, zoom: 0.74 };
+    };
     const handle = (e: GameEvent, view: BoardView) => {
       const { speed, game } = useGameStore.getState();
       if (speed === "skip" || !game) return;
@@ -144,7 +148,14 @@ export function Celebrations({ positionOf }: { positionOf: (tile: number) => [nu
           } else {
             react(e.playerId, "cheer");
             burst.confetti(_a.x, _a.y, _a.z, n(30 + e.level * 10), [colorOf(e.playerId), "#ffffff", PALETTE.gold, PALETTE.pink], 0.9);
+            if (!calm && isHuman(e.playerId)) focusOn(_a.x, _a.z);
           }
+          break;
+        }
+        case "zoned": {
+          // The human's own zoning: a brief look at the new parcel, then back.
+          tilePos(e.tile, _a);
+          if (!calm && isHuman(e.playerId)) focusOn(_a.x, _a.z);
           break;
         }
         case "tollPaid": {

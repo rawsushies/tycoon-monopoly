@@ -34,6 +34,8 @@ export interface MatchResult {
     /** Sum of `cityIncome.net` and number of settlements (for avg income per turn). */
     incomeNet: number;
     incomeTurns: number;
+    /** Bot personality per seat (optional). */
+    personalities?: string[];
   };
 }
 
@@ -117,6 +119,8 @@ export interface BatchStats {
     /** Average net city income per player turn. */
     avgIncomePerTurn: number;
     metropolis: Rate;
+    /** Personality → win % of the games it played (fair = 100 / players). */
+    personalityWins: Record<string, Rate>;
   };
 }
 
@@ -223,8 +227,14 @@ export function aggregate(results: MatchResult[]): BatchStats {
     let winN = 0;
     let net = 0;
     let turns = 0;
+    const persPlayed: Record<string, number> = {};
+    const persWon: Record<string, number> = {};
     for (const r of cityResults) {
       const c = r.city!;
+      for (const [seat, name] of (c.personalities ?? []).entries()) {
+        persPlayed[name] = (persPlayed[name] ?? 0) + 1;
+        if (r.winner?.seat === seat) persWon[name] = (persWon[name] ?? 0) + 1;
+      }
       for (const z of Object.keys(zoneTotals) as Zone[]) {
         zoneTotals[z] += c.zones[z];
         parcels += c.zones[z];
@@ -248,6 +258,9 @@ export function aggregate(results: MatchResult[]): BatchStats {
       zoneMix: mix,
       avgIncomePerTurn: turns ? Math.round(net / turns) : 0,
       metropolis: rate(results.filter((r) => r.reason === "metropolis").length, games),
+      personalityWins: Object.fromEntries(
+        Object.keys(persPlayed).sort().map((k) => [k, rate(persWon[k] ?? 0, persPlayed[k]!)]),
+      ),
     };
   }
 

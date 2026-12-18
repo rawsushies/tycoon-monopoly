@@ -1,4 +1,30 @@
-import type { BalanceConfig } from "@dd/engine";
+import type { BalanceConfig, CityConfig } from "@dd/engine";
+
+/** City Tycoon economy (shared by every player count; see `byPlayerCount` for the metropolis target). */
+const CITY: CityConfig = {
+  zones: {
+    residential: { tollMultiplier: 1, incomeRate: 0.025, upkeepRate: 0.005, population: 10, jobs: 0, pollution: 0, happiness: 0 },
+    commercial: { tollMultiplier: 1.25, incomeRate: 0.045, upkeepRate: 0.005, population: 0, jobs: 8, pollution: 0, happiness: 0 },
+    industrial: { tollMultiplier: 0.95, incomeRate: 0.05, upkeepRate: 0.008, population: 0, jobs: 12, pollution: 2, happiness: 0 },
+    civic: { tollMultiplier: 0.7, incomeRate: 0.01, upkeepRate: 0.004, population: 0, jobs: 0, pollution: 0, happiness: 6 },
+  },
+  baseHappiness: 50,
+  adjacencyCivicHappiness: 2,
+  adjacencyPollutionHappiness: 2,
+  happinessFactorMin: 0.6,
+  happinessFactorMax: 1.4,
+  demandFactorMin: 0.6,
+  demandFactorMax: 1.4,
+  commercialNearResidentialBonus: 0.15,
+  industrialClusterBonus: 0.15,
+  districtMultiplier: 1.5,
+  hubMultiplier: 1.25,
+  metropolisPopulation: 275,
+  // District development: the landmark needs 2 parcels of the district (or all of a smaller one).
+  landmarkMinDistrictParcels: 2,
+  // Civic services: each own civic parcel doubles (× 1 + 1.0) the income of the district's other parcels.
+  civicDistrictBonus: 1.0,
+};
 
 /**
  * All tunable numbers. Change via the sim report, not by gut feel
@@ -24,10 +50,22 @@ import type { BalanceConfig } from "@dd/engine";
  *   luck charges used/game  0 → 2.3               0 → 4.2               0 → 6.2
  * ("before" = the Phase 1 rules and balance at commit 75624aa, same seeds and harness.)
  *
- * City Tycoon pass 2, 2026-12-18 — 600 4p games, seed 1 (industrial ignores demand; ind 0.05/poll 2,
- * com 0.045/toll 1.25, civic 0.01/happy 6). Re-run at ≥ 4,000 per player count before calling it final:
- *   4p: median turns 62, group 24.7%, bankruptcy 18.7%, turn limit 17.7%, line 14.8%, metropolis 13.7%,
- *   resort 10.5%; zone mix R 51 / C 18 / I 30 / civic 2%. maxSteps hits 0.
+ * City Tycoon pass 3, 2026-12-18 — 4000 all-normal games per player count, seeds 1..4000
+ * (before = pass 2 at commit b8b59e9; after = landmark gate 2, civic district bonus 1.0, city fortune cards,
+ * bot personalities rotated by seed, res income 0.025 (2p 0.021), ind toll 0.95, metropolis 240/260/275,
+ * seat bonus 600K/425K/350K). Win % ±1.0–1.5 pp:
+ *                          2p before → after    3p before → after    4p before → after
+ *   turns median            33 → 34               51 → 50               63 → 62
+ *   bankruptcy              41.7 → 35.3           24.5 → 24.6           21.9 → 18.9
+ *   group monopoly          16.1 → 18.3           22.4 → 22.4           22.1 → 26.6
+ *   line monopoly           13.1 → 13.8           15.2 → 14.5           14.5 → 15.2
+ *   metropolis              10.5 → 13.6           11.7 → 13.8           14.7 → 13.1
+ *   turn limit               9.1 → 9.6            15.3 → 13.4           15.6 → 15.2
+ *   resort monopoly          9.5 → 9.5            10.9 → 11.3           11.2 → 11.0
+ *   seat spread (pp)         5.8 → 1.7             7.5 → 1.3             7.3 → 0.7
+ *   zone mix R/C/I/civic    75/21/2/1 → 42/12/35/11   51/16/32/1 → 44/13/32/11   52/18/29/2 → 41/12/36/11
+ *   landmarks / game        1.30 → 0.53           1.99 → 0.73           2.60 → 0.93
+ * Open: 2p bankruptcy 35% (classic 2p is ~37%); mayor personality ~2 pp under fair. maxSteps hits 0.
  */
 export const defaultBalance: BalanceConfig = {
   startingCash: 1_500_000,
@@ -65,31 +103,22 @@ export const defaultBalance: BalanceConfig = {
   lineMonopolyMinTiles: 5,
   resortTakeoverMultiplier: 2.5,
   // City Tycoon (Phase C): zoning, per-turn city income/upkeep, districts and the metropolis win.
-  // A level-3 parcel (4 units) earns ~0.12 × land price per turn before modifiers — well under a salary.
-  city: {
-    zones: {
-      residential: { tollMultiplier: 1, incomeRate: 0.03, upkeepRate: 0.005, population: 10, jobs: 0, pollution: 0, happiness: 0 },
-      commercial: { tollMultiplier: 1.25, incomeRate: 0.045, upkeepRate: 0.005, population: 0, jobs: 8, pollution: 0, happiness: 0 },
-      industrial: { tollMultiplier: 0.85, incomeRate: 0.05, upkeepRate: 0.008, population: 0, jobs: 12, pollution: 2, happiness: 0 },
-      civic: { tollMultiplier: 0.7, incomeRate: 0.01, upkeepRate: 0.004, population: 0, jobs: 0, pollution: 0, happiness: 6 },
-    },
-    baseHappiness: 50,
-    adjacencyCivicHappiness: 2,
-    adjacencyPollutionHappiness: 2,
-    happinessFactorMin: 0.6,
-    happinessFactorMax: 1.4,
-    demandFactorMin: 0.6,
-    demandFactorMax: 1.4,
-    commercialNearResidentialBonus: 0.15,
-    industrialClusterBonus: 0.15,
-    districtMultiplier: 1.5,
-    hubMultiplier: 1.25,
-    metropolisPopulation: 300,
-  },
+  // A level-3 parcel (4 units) earns ~0.1 × land price per turn before modifiers — well under a salary.
+  // The metropolis target is lower for fewer players (shorter games): see byPlayerCount.
+  city: CITY,
   // P-2/P-9: first-mover compensation scales with the number of seats.
   byPlayerCount: {
-    2: { seatCashBonus: 450_000 },
-    3: { seatCashBonus: 350_000 },
-    4: { seatCashBonus: 275_000 },
+    // City income compounds a cash lead, so 2p needs a bigger first-mover compensation than classic.
+    // 2p: shorter games, so a lower metropolis target; cheaper housing income keeps residential ≤ 45%.
+    2: {
+      seatCashBonus: 600_000,
+      city: {
+        ...CITY,
+        metropolisPopulation: 240,
+        zones: { ...CITY.zones, residential: { ...CITY.zones.residential, incomeRate: 0.021 } },
+      },
+    },
+    3: { seatCashBonus: 425_000, city: { ...CITY, metropolisPopulation: 260 } },
+    4: { seatCashBonus: 350_000 },
   },
 };

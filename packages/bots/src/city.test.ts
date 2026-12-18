@@ -104,9 +104,13 @@ describe("city mode bots", () => {
     }
   });
 
-  it("assigns personalities deterministically by seat", () => {
+  it("assigns personalities deterministically by seat, rotated by the game seed", () => {
     const s = newGame(1);
-    expect(s.players.map((p) => personalityOf(s, p.id))).toEqual([...PERSONALITIES]);
+    const rot = (k: number) => PERSONALITIES.map((_, i) => PERSONALITIES[(i + k) % PERSONALITIES.length]);
+    expect(s.players.map((p) => personalityOf(s, p.id))).toEqual(rot(s.seed));
+    const t = newGame(2);
+    expect(t.players.map((p) => personalityOf(t, p.id))).toEqual(rot(t.seed));
+    expect(new Set(s.players.map((p) => personalityOf(s, p.id))).size).toBe(4);
   });
 
   /** Puts p0 on `tile` with the build phase open (unowned, needsZone) and given owned parcels. */

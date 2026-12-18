@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { GameState } from "@dd/engine";
 import { formatMoney } from "../game/format";
 import { useGameStore } from "../game/store";
 import { upcomingTiles } from "./lib/upcoming";
+import { useMediaQuery } from "./lib/useMediaQuery";
 
 /** "What's coming" strip: the next six tiles from the current player, tappable to inspect. */
 export function UpcomingStrip() {
@@ -13,12 +14,28 @@ export function UpcomingStrip() {
   const from = actor ? (view?.positions[actor.id] ?? actor.position) : 0;
   const shown = useMemo<GameState | null>(() => (game && view ? { ...game, properties: view.properties } : game), [game, view]);
   const tiles = useMemo(() => (shown && actor ? upcomingTiles(shown, from, actor.id, 6) : []), [shown, actor, from]);
+  // Phones: folded away by default so the board gets the screen; a small pill opens it.
+  const phone = useMediaQuery("(max-width: 640px)");
+  const [open, setOpen] = useState(false);
   if (!game || !actor || game.phase.type === "gameOver" || tiles.length === 0) return null;
+  if (phone && !open) {
+    return (
+      <button type="button" className="upnext-toggle" onClick={() => setOpen(true)} aria-expanded={false} data-testid="upcoming-toggle" style={{ ["--pc" as string]: actor.color }}>
+        Next 6 tiles <span aria-hidden="true">▴</span>
+      </button>
+    );
+  }
   return (
-    <section className="upnext" aria-label={`Next tiles for ${actor.name}`} data-testid="upcoming-strip" style={{ ["--pc" as string]: actor.color }}>
+    <section className={`upnext${phone ? " upnext--sheet" : ""}`} aria-label={`Next tiles for ${actor.name}`} data-testid="upcoming-strip" style={{ ["--pc" as string]: actor.color }}>
       <p className="upnext__label">
         <span>Next up for {actor.isBot ? actor.name : "you"}</span>
-        <small>tap a tile to inspect</small>
+        {phone ? (
+          <button type="button" className="upnext__close" onClick={() => setOpen(false)} aria-label="Hide next tiles">
+            ▾
+          </button>
+        ) : (
+          <small>tap a tile to inspect</small>
+        )}
       </p>
       <ol className="upnext__list">
         {tiles.map((t) => (

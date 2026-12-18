@@ -19,6 +19,7 @@ import { buildTileModels } from "./tileModels";
 import { Token } from "./Token";
 import { CityLife } from "./CityLife";
 import { ZoneWindowGlow } from "./ZoneBuildings";
+import { Districts } from "./Districts";
 
 function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
   const view = useGameStore((s) => s.view);
@@ -90,6 +91,7 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
     <>
       <Scenery sideLength={game.map.sideLength} dusk={dusk} />
       <TileBases positions={basePositions} />
+      <Districts game={game} properties={view.properties} motion={motion} />
       {tiles.map((t) => (
         <Tile key={t.index} tile={t} motion={motion} onPick={onPick} />
       ))}

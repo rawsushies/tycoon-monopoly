@@ -7,6 +7,7 @@
  *           (risk of landing on rival tolls vs cash) and monopoly-distance awareness (win / block).
  */
 import type { Action, BotLevel, GameState, Phase, PlayerState, TileIndex } from "@dd/engine";
+import { cityStatsOf, isCityFortune, zoneUnits } from "@dd/engine";
 import {
   acquisitionDelta,
   alivePlayers,
@@ -159,7 +160,9 @@ function reservePenalty(ctx: Ctx, cashAfter: number): number {
 
 /** Average cash effect of a fortune card (movement cards valued at 0 except salary / island). */
 function fortuneEV(ctx: Ctx): number {
-  const deck = ctx.state.fortuneDeck;
+  const city = ctx.state.balance.city !== undefined;
+  // City cards only exist in city mode (the engine drops them otherwise).
+  const deck = ctx.state.fortuneDeck.filter((c) => city || !isCityFortune(c.effect));
   if (deck.length === 0) return 0;
   const rivals = alivePlayers(ctx.state).length - 1;
   let sum = 0;
@@ -171,6 +174,9 @@ function fortuneEV(ctx: Ctx): number {
     else if (e.type === "payEach") sum -= e.amount * rivals;
     else if (e.type === "moveTo" && e.collectSalary) sum += ctx.state.balance.salary;
     else if (e.type === "goToIsland") sum -= 0.5 * ctx.state.balance.salary;
+    else if (e.type === "cityBoom") sum += e.multiplier * cityStatsOf(ctx.state, ctx.me.id).gross;
+    else if (e.type === "smogFine") sum -= e.perUnit * zoneUnits(ctx.state, ctx.me.id, "industrial");
+    else if (e.type === "festival") sum += e.perUnit * zoneUnits(ctx.state, ctx.me.id, "civic");
   }
   return sum / deck.length;
 }

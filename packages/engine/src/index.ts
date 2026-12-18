@@ -23,7 +23,10 @@ export {
   monopolyOf,
   adjacentParcels,
   cityStatsOf,
+  isCityFortune,
   isCityMode,
+  landmarkAllowed,
+  zoneUnits,
   parcelIncome,
   ZONES,
 } from "./engine";

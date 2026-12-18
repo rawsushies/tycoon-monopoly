@@ -29,19 +29,23 @@ export const PERSONALITIES: readonly Personality[] = [
 
 /** Zone preference per personality, roughly -1..1. */
 const ZONE_BIAS: Record<Personality, Record<Zone, number>> = {
-  mayor: { residential: 1, commercial: 0.3, industrial: -0.6, civic: 0.6 },
+  mayor: { residential: 0.7, commercial: 0.3, industrial: -0.6, civic: 0.8 },
   merchant: { residential: 0.4, commercial: 1, industrial: -0.2, civic: 0.1 },
   industrialist: { residential: 0.1, commercial: 0.4, industrial: 1, civic: -0.3 },
   shark: { residential: 0.4, commercial: 0.5, industrial: 0.3, civic: 0 },
 };
 
-/** Deterministic personality by seat (position in `state.players`). */
+/**
+ * Deterministic personality by seat (position in `state.players`), rotated by the game seed so
+ * that no seat is tied to one personality across games (seat fairness is measured per seat).
+ */
 export function personalityOf(state: GameState, playerId: PlayerId): Personality {
   const seat = Math.max(
     0,
     state.players.findIndex((p) => p.id === playerId),
   );
-  return PERSONALITIES[seat % PERSONALITIES.length]!;
+  const offset = Math.abs(Math.trunc(state.seed)) % PERSONALITIES.length;
+  return PERSONALITIES[(seat + offset) % PERSONALITIES.length]!;
 }
 
 export function cityOf(state: GameState): CityConfig | undefined {
@@ -125,6 +129,10 @@ export function scoreZoneBuild(
     const same = plan.mine[zone] ?? 0;
     const other = Object.entries(plan.mine).reduce((s, [z, n]) => (z === zone ? s : s + n), 0);
     score += (same * 0.05 - other * 0.04) * start * (1 + plan.free * 0.2);
+  }
+  // Civic services: a civic parcel lifts the income of the parcels we may still add to the district.
+  if (zone === "civic" && city.civicDistrictBonus && plan.rivals === 0) {
+    score += plan.free * priceOf(state.map, tile) * 0.04 * 2 * city.civicDistrictBonus * horizon * 0.5;
   }
   return score;
 }

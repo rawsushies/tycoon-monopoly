@@ -85,6 +85,7 @@ export function formatReport(
           ["final population avg (winner)", c.avgWinnerPopulation],
           ["income per turn (avg net)", c.avgIncomePerTurn],
           ...(Object.entries(c.zoneMix) as [string, number][]).map(([z, v]) => [`zone mix: ${z}`, `${v}%`]),
+          ...Object.entries(c.personalityWins ?? {}).map(([k, v]) => [`personality wins: ${k}`, fmtRate(v)]),
         ],
       ),
     );

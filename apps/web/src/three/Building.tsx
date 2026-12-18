@@ -280,7 +280,7 @@ export function Building({ level, color, animate, zone, landmark = level >= 4 }:
         <group scale={ZONE_SCALE}>
           <ZoneBuilding zone={zone} level={level} color={color} landmark={landmark} animate={animate} />
         </group>
-        {landmark && tier > 0 && <Sparkles count={8} scale={[0.8, 1, 0.8]} position={[0, 0.9, 0]} size={3.5} speed={animate ? 0.5 : 0} color="#fff1a8" />}
+        {landmark && tier > 0 && <Sparkles count={8} scale={[0.9, 1.6, 0.9]} position={[0, 1.4, 0]} size={3.5} speed={animate ? 0.5 : 0} color="#fff1a8" />}
       </group>
     );
   }

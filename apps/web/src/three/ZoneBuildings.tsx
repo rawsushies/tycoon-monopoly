@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
+  BoxGeometry,
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
@@ -13,6 +14,7 @@ import {
   type Material,
 } from "three";
 import type { Zone } from "@dd/engine";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { rbox } from "./geo";
 import { PALETTE, shade, tint } from "./palette";
 import { worldTime } from "./Sea";
@@ -78,8 +80,12 @@ export function ZoneWindowGlow() {
 
 type V3 = [number, number, number];
 
-/** Zoned buildings render a touch bigger than classic ones (Building wraps them in this scale). */
-export const ZONE_SCALE = 1.12;
+/**
+ * Zoned buildings render bigger than classic ones (Building wraps them in this scale), and
+ * rise steeply with level so a developed board reads as a skyline: level 0–1 stay low,
+ * level 2 roughly doubles, level 3 towers, landmarks top out near 1.8 tiles-high.
+ */
+export const ZONE_SCALE = 1.22;
 
 function Part({ geo, mat, p, s, r, shadow = false }: { geo: BufferGeometry; mat: Material; p: V3; s?: V3; r?: V3; shadow?: boolean }) {
   return <mesh geometry={geo} material={mat} position={p} scale={s} rotation={r} castShadow={shadow} raycast={() => null} />;
@@ -90,11 +96,49 @@ function Box({ w, h, d, p, mat, r = 0.04, shadow = false, rot }: { w: number; h:
   return <Part geo={rbox(w, h, d, r, 2)} mat={mat} p={p} r={rot} shadow={shadow} />;
 }
 
+/**
+ * Window rows on the front and both sides of a block, merged into ONE geometry per size so
+ * a tall tower is still a single draw call for all its windows.
+ */
+const facadeCache = new Map<string, BufferGeometry>();
+function facadeGeo(w: number, d: number, rows: number, y0: number, gap: number): BufferGeometry {
+  const key = `${w}:${d}:${rows}:${y0}:${gap}`;
+  let g = facadeCache.get(key);
+  if (!g) {
+    const parts: BufferGeometry[] = [];
+    for (let i = 0; i < rows; i++) {
+      const y = y0 + i * gap;
+      parts.push(new BoxGeometry(w * 0.74, 0.055, 0.02).translate(0, y, d / 2 + 0.004));
+      parts.push(new BoxGeometry(0.02, 0.055, d * 0.66).translate(w / 2 + 0.004, y, 0));
+      parts.push(new BoxGeometry(0.02, 0.055, d * 0.66).translate(-w / 2 - 0.004, y, 0));
+    }
+    g = mergeGeometries(parts) ?? new BoxGeometry(0, 0, 0);
+    parts.forEach((q) => q.dispose());
+    facadeCache.set(key, g);
+  }
+  return g;
+}
+
+function Facade({ w, d, h, y0 = 0.12, gap = 0.15, x = 0, z = 0 }: { w: number; d: number; h: number; y0?: number; gap?: number; x?: number; z?: number }) {
+  const rows = Math.max(1, Math.floor((h - y0 - 0.06) / gap) + 1);
+  return <Part geo={facadeGeo(w, d, rows, y0, gap)} mat={windowMat} p={[x, 0, z]} />;
+}
+
 function Tree({ x, z, s = 1 }: { x: number; z: number; s?: number }) {
   return (
     <group position={[x, 0, z]} scale={s}>
       <Part geo={GEO.cyl8} mat={toon(C.trunk)} p={[0, 0.06, 0]} s={[0.025, 0.12, 0.025]} />
       <Part geo={GEO.sphere} mat={toon(C.leaf)} p={[0, 0.17, 0]} s={[0.085, 0.09, 0.085]} />
+    </group>
+  );
+}
+
+/** Thin mast with a gold ball: crowns every landmark so it reads as iconic from far away. */
+function Spire({ x, y, z, h = 0.26 }: { x: number; y: number; z: number; h?: number }) {
+  return (
+    <group position={[x, y, z]}>
+      <Part geo={GEO.cyl8} mat={toon(C.white)} p={[0, h / 2, 0]} s={[0.012, h, 0.012]} />
+      <Part geo={GEO.sphere} mat={goldMat} p={[0, h + 0.02, 0]} s={[0.035, 0.035, 0.035]} />
     </group>
   );
 }
@@ -110,32 +154,27 @@ function Cottage({ x, z, roof, s = 1, rot = 0 }: { x: number; z: number; roof: s
   );
 }
 
-function Apartment({ h, roof, w = 0.3 }: { h: number; roof: string; w?: number }) {
-  const rows = Math.max(1, Math.round((h - 0.1) / 0.14));
+function Apartment({ h, roof, w = 0.3, d = 0.26, x = 0, z = 0, wall = C.brick }: { h: number; roof: string; w?: number; d?: number; x?: number; z?: number; wall?: string }) {
   return (
-    <group>
-      <Box w={w} h={h} d={0.28} p={[0, h / 2, 0]} mat={toon(C.brick)} r={0.05} shadow />
-      {Array.from({ length: rows }, (_, i) => (
-        <Box key={i} w={w * 0.72} h={0.055} d={0.02} p={[0, 0.12 + i * 0.14, 0.142]} mat={windowMat} r={0.01} />
-      ))}
-      <Box w={w + 0.04} h={0.05} d={0.32} p={[0, h + 0.02, 0]} mat={toon(roof)} r={0.02} />
+    <group position={[x, 0, z]}>
+      <Box w={w} h={h} d={d} p={[0, h / 2, 0]} mat={toon(wall)} r={0.05} shadow />
+      <Facade w={w} d={d} h={h} />
+      <Box w={w + 0.04} h={0.05} d={d + 0.04} p={[0, h + 0.02, 0]} mat={toon(roof)} r={0.02} />
     </group>
   );
 }
 
 function Residential({ level, color, landmark }: { level: number; color: string; landmark: boolean }) {
   if (landmark) {
+    // Twin residential towers joined by a sky bridge, roof garden and a golden crown.
     return (
       <group>
-        <group position={[-0.12, 0, 0]}>
-          <Apartment h={0.78} roof={color} w={0.24} />
-        </group>
-        <group position={[0.15, 0, 0.02]}>
-          <Apartment h={0.56} roof={color} w={0.22} />
-        </group>
-        {/* Rooftop garden + golden heart-ish dome on the tall tower. */}
-        <Part geo={GEO.sphere} mat={toon(C.leaf)} p={[-0.12, 0.86, 0]} s={[0.1, 0.05, 0.1]} />
-        <Part geo={GEO.dome} mat={goldMat} p={[-0.12, 0.88, 0]} s={[0.06, 0.08, 0.06]} />
+        <Apartment x={-0.12} h={1.5} w={0.26} roof={color} />
+        <Apartment x={0.16} z={0.02} h={1.08} w={0.22} d={0.22} roof={tint(color, 0.25)} wall={C.wall} />
+        <Box w={0.12} h={0.08} d={0.12} p={[0.02, 0.86, 0.01]} mat={toon(color)} r={0.02} />
+        <Part geo={GEO.sphere} mat={toon(C.leaf)} p={[-0.12, 1.56, 0]} s={[0.1, 0.05, 0.1]} />
+        <Part geo={GEO.dome} mat={goldMat} p={[-0.12, 1.58, 0]} s={[0.07, 0.09, 0.07]} shadow />
+        <Spire x={-0.12} y={1.64} z={0} />
         <Tree x={0.32} z={0.1} s={0.8} />
       </group>
     );
@@ -151,24 +190,23 @@ function Residential({ level, color, landmark }: { level: number; color: string;
     case 1:
       return (
         <group>
-          <Cottage x={-0.13} z={0} roof={color} />
-          <Cottage x={0.14} z={0.02} roof={tint(color, 0.25)} s={0.9} />
+          <Cottage x={-0.14} z={0} roof={color} s={1.1} />
+          <Cottage x={0.15} z={0.02} roof={tint(color, 0.25)} s={0.95} />
         </group>
       );
     case 2:
       return (
         <group>
-          <Cottage x={-0.2} z={0.03} roof={color} s={0.85} />
-          <Cottage x={0.02} z={-0.03} roof={tint(color, 0.25)} s={1.05} />
-          <Cottage x={0.23} z={0.04} roof={color} s={0.85} />
+          <Apartment x={-0.12} h={0.62} w={0.26} roof={color} />
+          <Cottage x={0.18} z={0.03} roof={tint(color, 0.25)} s={0.95} />
         </group>
       );
     default:
       return (
         <group>
-          <Apartment h={0.58} roof={color} />
-          <Tree x={0.25} z={0.08} s={0.8} />
-          <Tree x={-0.25} z={0.08} s={0.7} />
+          <Apartment x={-0.12} h={1.0} w={0.26} roof={color} />
+          <Apartment x={0.16} z={0.02} h={0.66} w={0.22} d={0.22} roof={tint(color, 0.25)} wall={C.wall} />
+          <Tree x={0.33} z={0.1} s={0.75} />
         </group>
       );
   }
@@ -187,20 +225,36 @@ function Shop({ x, w, h, awning }: { x: number; w: number; h: number; awning: st
   );
 }
 
+/** Glass office tower standing at (x, y0) with a coloured cap. */
+function GlassTower({ x, y0, h, w, d, color }: { x: number; y0: number; h: number; w: number; d: number; color: string }) {
+  return (
+    <group position={[x, y0, 0]}>
+      <Box w={w} h={h} d={d} p={[0, h / 2, 0]} mat={toon(C.glass)} r={0.05} shadow />
+      <Facade w={w} d={d} h={h} y0={0.1} gap={0.13} />
+      <Box w={w + 0.04} h={0.05} d={d + 0.04} p={[0, h + 0.02, 0]} mat={toon(color)} r={0.02} />
+    </group>
+  );
+}
+
 function Commercial({ level, color, landmark }: { level: number; color: string; landmark: boolean }) {
   if (landmark || level >= 3) {
-    const h = landmark ? 0.86 : 0.5;
+    const h = landmark ? 1.32 : 0.86;
     return (
       <group>
         <Box w={0.56} h={0.22} d={0.32} p={[0, 0.11, 0]} mat={toon(C.wall)} r={0.05} shadow />
         <Box w={0.46} h={0.08} d={0.02} p={[0, 0.12, 0.162]} mat={windowMat} r={0.01} />
         <Box w={0.6} h={0.04} d={0.36} p={[0, 0.235, 0]} mat={toon(color)} r={0.02} />
-        <Box w={0.26} h={h} d={0.24} p={[0.08, 0.22 + h / 2, -0.02]} mat={toon(C.glass)} r={0.05} shadow />
-        {Array.from({ length: landmark ? 5 : 2 }, (_, i) => (
-          <Box key={i} w={0.2} h={0.05} d={0.02} p={[0.08, 0.32 + i * 0.13, 0.102]} mat={windowMat} r={0.01} />
-        ))}
-        <Box w={0.3} h={0.05} d={0.28} p={[0.08, 0.24 + h, -0.02]} mat={toon(color)} r={0.02} />
-        {landmark && <Part geo={GEO.ring} mat={goldMat} p={[0.08, 0.36 + h, -0.02]} s={[0.07, 0.07, 0.07]} />}
+        <GlassTower x={0.08} y0={0.25} h={h} w={0.26} d={0.24} color={color} />
+        {landmark ? (
+          <>
+            <Part geo={GEO.ring} mat={goldMat} p={[0.08, 0.36 + h, 0]} s={[0.09, 0.09, 0.09]} />
+            <Spire x={0.08} y={0.3 + h} z={0} h={0.3} />
+            {/* Rooftop billboard in the owner's colour. */}
+            <Box w={0.2} h={0.12} d={0.02} p={[-0.17, 0.36, 0.02]} mat={toon(color)} r={0.02} />
+          </>
+        ) : (
+          <Part geo={GEO.cyl8} mat={toon(C.metal)} p={[0.08, 0.38 + h, 0]} s={[0.012, 0.14, 0.012]} />
+        )}
       </group>
     );
   }
@@ -216,12 +270,12 @@ function Commercial({ level, color, landmark }: { level: number; color: string; 
         </group>
       );
     case 1:
-      return <Shop x={0} w={0.32} h={0.28} awning={color} />;
+      return <Shop x={0} w={0.34} h={0.32} awning={color} />;
     default:
       return (
         <group>
-          <Shop x={-0.16} w={0.28} h={0.3} awning={color} />
-          <Shop x={0.16} w={0.28} h={0.36} awning={tint(color, 0.3)} />
+          <Shop x={-0.16} w={0.28} h={0.34} awning={color} />
+          <GlassTower x={0.15} y0={0} h={0.62} w={0.24} d={0.22} color={tint(color, 0.15)} />
         </group>
       );
   }
@@ -230,11 +284,11 @@ function Commercial({ level, color, landmark }: { level: number; color: string; 
 // ── Industrial ──────────────────────────────────────────────────────────────
 /** Chimney top heights (local, before lot offset) per level; CityLife puffs smoke from them. */
 export function chimneyTops(level: number, landmark: boolean): V3[] {
-  if (landmark) return [[-0.17, 0.78, -0.02], [0.2, 0.62, -0.06]];
-  if (level >= 3) return [[0.18, 0.7, -0.05], [0.27, 0.62, -0.05]];
-  if (level === 2) return [[0.2, 0.55, -0.04]];
-  if (level === 1) return [[0.17, 0.48, -0.04]];
-  return [[0.12, 0.3, -0.04]];
+  if (landmark) return [[0.24, 1.2, -0.06]];
+  if (level >= 3) return [[0.2, 0.98, -0.05], [0.3, 0.84, -0.05]];
+  if (level === 2) return [[0.22, 0.8, -0.04]];
+  if (level === 1) return [[0.17, 0.55, -0.04]];
+  return [[0.12, 0.32, -0.04]];
 }
 
 function Chimney({ top }: { top: V3 }) {
@@ -243,6 +297,7 @@ function Chimney({ top }: { top: V3 }) {
     <group>
       <Part geo={GEO.cyl8} mat={toon(C.brick)} p={[x, y / 2, z]} s={[0.035, y, 0.035]} shadow />
       <Part geo={GEO.cyl8} mat={toon(C.white)} p={[x, y - 0.06, z]} s={[0.04, 0.03, 0.04]} />
+      <Part geo={GEO.cyl8} mat={toon(C.white)} p={[x, y * 0.55, z]} s={[0.04, 0.03, 0.04]} />
     </group>
   );
 }
@@ -261,19 +316,31 @@ function Workshop({ w, h, band }: { w: number; h: number; band: string }) {
   );
 }
 
+function Silo({ x, z, h }: { x: number; z: number; h: number }) {
+  return (
+    <group position={[x, 0, z]}>
+      <Part geo={GEO.cyl8} mat={toon(C.metal)} p={[0, h / 2, 0]} s={[0.07, h, 0.07]} shadow />
+      <Part geo={GEO.dome} mat={toon(C.metal)} p={[0, h, 0]} s={[0.07, 0.045, 0.07]} />
+    </group>
+  );
+}
+
 function Industrial({ level, color, landmark }: { level: number; color: string; landmark: boolean }) {
   const tops = chimneyTops(level, landmark);
   if (landmark) {
     return (
       <group>
-        {/* Cooling tower + plant block. */}
-        <Part geo={GEO.cylTaper} mat={toon(C.stone)} p={[-0.17, 0.39, -0.02]} s={[0.15, 0.78, 0.15]} shadow />
-        <Part geo={GEO.ring} mat={toon(color)} p={[-0.17, 0.5, -0.02]} s={[0.12, 0.12, 0.12]} r={[Math.PI / 2, 0, 0]} />
-        <group position={[0.14, 0, 0.02]}>
-          <Workshop w={0.32} h={0.3} band={color} />
+        {/* Cooling tower + plant block + tall stack. */}
+        <Part geo={GEO.cylTaper} mat={toon(C.stone)} p={[-0.16, 0.5, -0.02]} s={[0.17, 1.0, 0.17]} shadow />
+        <Part geo={GEO.ring} mat={toon(color)} p={[-0.16, 0.66, -0.02]} s={[0.13, 0.13, 0.13]} r={[Math.PI / 2, 0, 0]} />
+        <Part geo={GEO.ring} mat={toon(color)} p={[-0.16, 0.36, -0.02]} s={[0.15, 0.15, 0.15]} r={[Math.PI / 2, 0, 0]} />
+        <Part geo={GEO.cyl8} mat={goldMat} p={[-0.16, 1.0, -0.02]} s={[0.13, 0.025, 0.13]} />
+        <group position={[0.12, 0, 0.04]}>
+          <Workshop w={0.3} h={0.34} band={color} />
         </group>
-        <Part geo={GEO.cyl8} mat={goldMat} p={[-0.17, 0.79, -0.02]} s={[0.11, 0.02, 0.11]} />
-        <Chimney top={tops[1] ?? [0.2, 0.6, -0.06]} />
+        {tops.map((t, i) => (
+          <Chimney key={i} top={t} />
+        ))}
       </group>
     );
   }
@@ -294,9 +361,9 @@ function Industrial({ level, color, landmark }: { level: number; color: string; 
       return (
         <group>
           <group position={[-0.05, 0, 0]}>
-            <Workshop w={level === 1 ? 0.34 : 0.42} h={level === 1 ? 0.24 : 0.28} band={color} />
+            <Workshop w={level === 1 ? 0.34 : 0.42} h={level === 1 ? 0.26 : 0.32} band={color} />
           </group>
-          {level === 2 && <Part geo={GEO.cyl8} mat={toon(C.metal)} p={[-0.32, 0.12, 0.06]} s={[0.07, 0.24, 0.07]} shadow />}
+          {level === 2 && <Silo x={-0.32} z={0.06} h={0.44} />}
           {tops.map((t, i) => (
             <Chimney key={i} top={t} />
           ))}
@@ -306,10 +373,10 @@ function Industrial({ level, color, landmark }: { level: number; color: string; 
       return (
         <group>
           <group position={[-0.08, 0, 0]}>
-            <Workshop w={0.46} h={0.34} band={color} />
+            <Workshop w={0.46} h={0.4} band={color} />
           </group>
-          <Part geo={GEO.cyl8} mat={toon(C.metal)} p={[-0.38, 0.14, 0.08]} s={[0.07, 0.28, 0.07]} />
-          <Part geo={GEO.dome} mat={toon(C.metal)} p={[-0.38, 0.28, 0.08]} s={[0.07, 0.04, 0.07]} />
+          <Silo x={-0.36} z={0.08} h={0.56} />
+          <Silo x={-0.24} z={0.12} h={0.46} />
           {tops.map((t, i) => (
             <Chimney key={i} top={t} />
           ))}
@@ -331,7 +398,7 @@ function Fountain({ animate }: { animate: boolean }) {
       <Part geo={GEO.cyl8} mat={toon(C.stone)} p={[0, 0.035, 0]} s={[0.14, 0.07, 0.14]} shadow />
       <Part geo={GEO.disc} mat={waterMat} p={[0, 0.072, 0]} s={[0.115, 0.115, 1]} r={[-Math.PI / 2, 0, 0]} />
       <group ref={jet}>
-        <Part geo={GEO.cone8} mat={waterMat} p={[0, 0.13, 0]} s={[0.035, 0.12, 0.035]} />
+        <Part geo={GEO.cone8} mat={waterMat} p={[0, 0.15, 0]} s={[0.035, 0.16, 0.035]} />
       </group>
     </group>
   );
@@ -349,17 +416,21 @@ function Banner({ x, y, z, color }: { x: number; y: number; z: number; color: st
 function Civic({ level, color, landmark, animate }: { level: number; color: string; landmark: boolean; animate: boolean }) {
   const path = <Part geo={GEO.disc} mat={toon(C.path)} p={[0, 0.004, 0.02]} s={[0.26, 0.17, 1]} r={[-Math.PI / 2, 0, 0]} />;
   if (landmark) {
-    // Town hall: columns, a gold dome and a banner.
+    // Grand town hall: stepped plinth, columns, drum, gold dome, lantern and banners.
     return (
       <group>
-        <Box w={0.5} h={0.08} d={0.34} p={[0, 0.04, 0]} mat={toon(C.stone)} shadow />
-        <Box w={0.42} h={0.3} d={0.26} p={[0, 0.23, -0.02]} mat={toon(C.wall)} shadow />
-        {[-0.15, -0.05, 0.05, 0.15].map((x) => (
-          <Part key={x} geo={GEO.cyl8} mat={toon(C.white)} p={[x, 0.23, 0.13]} s={[0.022, 0.3, 0.022]} />
+        <Box w={0.56} h={0.08} d={0.38} p={[0, 0.04, 0]} mat={toon(C.stone)} shadow />
+        <Box w={0.46} h={0.42} d={0.28} p={[0, 0.29, -0.02]} mat={toon(C.wall)} shadow />
+        <Facade w={0.46} d={0.28} h={0.42} y0={0.32} gap={0.2} z={-0.02} />
+        {[-0.17, -0.06, 0.06, 0.17].map((x) => (
+          <Part key={x} geo={GEO.cyl8} mat={toon(C.white)} p={[x, 0.29, 0.14]} s={[0.022, 0.42, 0.022]} />
         ))}
-        <Box w={0.46} h={0.05} d={0.3} p={[0, 0.41, -0.01]} mat={toon(color)} r={0.02} />
-        <Part geo={GEO.dome} mat={goldMat} p={[0, 0.43, -0.02]} s={[0.14, 0.16, 0.14]} shadow />
-        <Banner x={0.3} y={0.5} z={0.08} color={color} />
+        <Box w={0.5} h={0.05} d={0.32} p={[0, 0.52, -0.01]} mat={toon(color)} r={0.02} />
+        <Part geo={GEO.cyl8} mat={toon(C.wall)} p={[0, 0.62, -0.02]} s={[0.13, 0.16, 0.13]} />
+        <Part geo={GEO.dome} mat={goldMat} p={[0, 0.7, -0.02]} s={[0.15, 0.2, 0.15]} shadow />
+        <Spire x={0} y={0.88} z={-0.02} h={0.2} />
+        <Banner x={0.3} y={0.62} z={0.1} color={color} />
+        <Banner x={-0.36} y={0.62} z={0.1} color={color} />
       </group>
     );
   }
@@ -378,21 +449,21 @@ function Civic({ level, color, landmark, animate }: { level: number; color: stri
         <group>
           {path}
           <Fountain animate={animate} />
-          <Tree x={-0.24} z={-0.04} s={1.1} />
-          <Tree x={0.25} z={-0.02} />
-          <Banner x={0.12} y={0.3} z={-0.1} color={color} />
+          <Tree x={-0.24} z={-0.04} s={1.2} />
+          <Tree x={0.25} z={-0.02} s={1.1} />
+          <Banner x={0.12} y={0.36} z={-0.1} color={color} />
         </group>
       );
     case 2:
-      // School house with a little bell tower.
+      // School house with a tall bell tower.
       return (
         <group>
-          <Box w={0.42} h={0.22} d={0.26} p={[0, 0.11, 0]} mat={toon(C.brick)} shadow />
-          <Part geo={GEO.cone4} mat={toon(color)} p={[0, 0.3, 0]} s={[0.33, 0.14, 0.2]} r={[0, Math.PI / 4, 0]} />
-          <Box w={0.08} h={0.12} d={0.08} p={[0, 0.42, 0]} mat={toon(C.wall)} r={0.02} />
-          <Part geo={GEO.cone4} mat={toon(color)} p={[0, 0.52, 0]} s={[0.07, 0.08, 0.07]} r={[0, Math.PI / 4, 0]} />
-          <Box w={0.3} h={0.06} d={0.02} p={[0, 0.13, 0.132]} mat={windowMat} r={0.01} />
-          <Tree x={0.3} z={0.06} s={0.8} />
+          <Box w={0.42} h={0.26} d={0.26} p={[0, 0.13, 0]} mat={toon(C.brick)} shadow />
+          <Part geo={GEO.cone4} mat={toon(color)} p={[0, 0.34, 0]} s={[0.33, 0.14, 0.2]} r={[0, Math.PI / 4, 0]} />
+          <Box w={0.1} h={0.3} d={0.1} p={[0, 0.5, 0]} mat={toon(C.wall)} r={0.02} />
+          <Part geo={GEO.cone4} mat={toon(color)} p={[0, 0.72, 0]} s={[0.09, 0.12, 0.09]} r={[0, Math.PI / 4, 0]} shadow />
+          <Box w={0.3} h={0.06} d={0.02} p={[0, 0.15, 0.132]} mat={windowMat} r={0.01} />
+          <Tree x={0.3} z={0.06} s={0.9} />
         </group>
       );
     default:
@@ -400,12 +471,13 @@ function Civic({ level, color, landmark, animate }: { level: number; color: stri
       return (
         <group>
           {path}
-          <Box w={0.18} h={0.62} d={0.18} p={[0, 0.31, -0.02]} mat={toon(C.wall)} r={0.04} shadow />
-          <Part geo={GEO.disc} mat={toon(C.white)} p={[0, 0.5, 0.072]} s={[0.065, 0.065, 1]} />
-          <Part geo={GEO.ring} mat={toon(color)} p={[0, 0.5, 0.073]} s={[0.065, 0.065, 0.065]} />
-          <Part geo={GEO.cone4} mat={toon(color)} p={[0, 0.7, -0.02]} s={[0.14, 0.16, 0.14]} r={[0, Math.PI / 4, 0]} shadow />
-          <Tree x={-0.25} z={0.02} />
-          <Tree x={0.25} z={0.04} s={0.9} />
+          <Box w={0.2} h={0.96} d={0.2} p={[0, 0.48, -0.02]} mat={toon(C.wall)} r={0.04} shadow />
+          <Facade w={0.2} d={0.2} h={0.6} y0={0.2} gap={0.18} z={-0.02} />
+          <Part geo={GEO.disc} mat={toon(C.white)} p={[0, 0.8, 0.082]} s={[0.07, 0.07, 1]} />
+          <Part geo={GEO.ring} mat={toon(color)} p={[0, 0.8, 0.083]} s={[0.07, 0.07, 0.07]} />
+          <Part geo={GEO.cone4} mat={toon(color)} p={[0, 1.04, -0.02]} s={[0.16, 0.18, 0.16]} r={[0, Math.PI / 4, 0]} shadow />
+          <Tree x={-0.26} z={0.04} s={1.1} />
+          <Tree x={0.26} z={0.06} />
         </group>
       );
   }

@@ -167,6 +167,10 @@ export interface CityConfig {
   hubMultiplier: number;
   /** Win: owner's total population reaches this (checked after every action). Absent/0 = off. */
   metropolisPopulation?: number;
+  /** Landmark (level 4) needs ≥ min(this, district size) own parcels in the district. Absent = no gate. */
+  landmarkMinDistrictParcels?: number;
+  /** Non-civic parcel income × (1 + this × owner's civic parcels in the same district). Absent = 0. */
+  civicDistrictBonus?: number;
 }
 
 export type FortuneEffect =
@@ -178,7 +182,13 @@ export type FortuneEffect =
   | { type: "moveSteps"; steps: number }
   | { type: "goToIsland" }
   | { type: "goToJetport" }
-  | { type: "freeUpgrade" };
+  | { type: "freeUpgrade" }
+  /** City mode only: collect `multiplier` × your city gross income. */
+  | { type: "cityBoom"; multiplier: number }
+  /** City mode only: pay `perUnit` × your industrial units (liquidation if short). */
+  | { type: "smogFine"; perUnit: number }
+  /** City mode only: collect `perUnit` × your civic units. */
+  | { type: "festival"; perUnit: number };
 
 export interface FortuneCard {
   id: string;

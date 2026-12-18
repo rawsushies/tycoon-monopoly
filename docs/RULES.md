@@ -178,8 +178,14 @@ Contract: `CityConfig`, `Zone`, `CityStats` in `packages/engine/src/types.ts`. C
     - commercial × clamp(population / jobs, demand bounds) × (1 + `commercialNearResidentialBonus` × adjacent residential parcels)
     - industrial (steady: ignores demand) × (1 + `industrialClusterBonus` × adjacent industrial parcels)
     - civic earns 0
+    - × (1 + `civicDistrictBonus` × civic parcels the owner holds in the same district) for residential, commercial and industrial parcels (civic services; `civicDistrictBonus` absent = 0)
     - × district / hub multipliers as for rent
   - Each parcel's income is rounded; gross = Σ parcel incomes. Demand is 1 when the city has no jobs.
   - **Upkeep.** Σ value × `upkeepRate` of the parcel's zone, rounded once. Net = gross − upkeep. Resorts have no income or upkeep.
+- **District development (landmarks).** When `landmarkMinDistrictParcels` is set, an upgrade offer on an own parcel caps at the tower (level 3) unless the owner holds at least min(`landmarkMinDistrictParcels`, district size) parcels of that district; then the landmark (level 4) is offered as usual. Absent = no gate.
+- **City fortune cards.** These effects only exist in city mode: outside it they are removed from the deck before the draw (so classic draws are unchanged). All amounts are rounded.
+  - `cityBoom {multiplier}`: collect `multiplier` × your current city gross income (as in `cityStatsOf`) from the bank.
+  - `smogFine {perUnit}`: pay `perUnit` × your industrial units to the bank (like `payCash`: liquidation, then bankruptcy, if short). Nothing happens with no industrial units.
+  - `festival {perUnit}`: collect `perUnit` × your civic units from the bank.
 - **Metropolis victory.** A player whose population reaches `metropolisPopulation` wins with reason `metropolis`. This is checked with the other win checks (after builds, takeovers, bankruptcies) and again at the end of every action (so free upgrades count); the existing win paths still apply and take precedence for the same player.
 - **Net worth.** Unchanged (cash + invested value).

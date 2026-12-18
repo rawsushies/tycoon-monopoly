@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, InstancedMesh, Matrix4, MeshBasicMaterial, OctahedronGeometry, Quaternion, SphereGeometry, Vector3 } from "three";
 import { useAmbient } from "./quality";
-import { LOT_Z, TILE_TOP, type TileModel } from "./Tile";
+import { lotTransform, TILE_TOP, type TileModel } from "./Tile";
 import { chimneyTops, ZONE_SCALE } from "./ZoneBuildings";
 
 /**
@@ -64,16 +64,27 @@ export function CityLife({ tiles }: { tiles: TileModel[] }) {
     tiles.forEach((t, i) => {
       const b = t.building;
       if (!b?.zone) return;
-      const ox = t.x + (t.kind === "resort" ? -0.28 : 0);
-      const oz = t.z + LOT_Z;
+      const lot = lotTransform(t.lot);
+      const ox = t.x + lot.x + (t.kind === "resort" ? -0.28 : 0);
+      const oz = t.z + lot.z;
+      const cos = Math.cos(lot.rot);
+      const sin = Math.sin(lot.rot);
       if (b.zone === "industrial") {
-        for (const [cx, cy, cz] of chimneyTops(b.level, b.landmark)) chimneys.push({ x: ox + cx * ZONE_SCALE, y: TILE_TOP + cy * ZONE_SCALE, z: oz + cz * ZONE_SCALE, k: 1 + b.level * 0.15, seed: i * 1.7 + cx * 9 });
+        for (const [lx, cy, lz] of chimneyTops(b.level, b.landmark)) {
+          // Rotate the local chimney offset by the lot's yaw (same convention as three's rotation.y).
+          const cx = lx * cos + lz * sin;
+          const cz = -lx * sin + lz * cos;
+          chimneys.push({ x: ox + cx * ZONE_SCALE, y: TILE_TOP + cy * ZONE_SCALE, z: oz + cz * ZONE_SCALE, k: 1 + b.level * 0.15, seed: i * 1.7 + lx * 9 });
+        }
         const neighbours = [tiles[(i - 1 + n) % n], tiles[(i + 1) % n]].filter((u) => u?.building?.zone === "industrial").length;
-        smog.push({ x: t.x, y: TILE_TOP + 0.9 + b.level * 0.08, z: t.z - 0.1, k: 0.35 + b.level * 0.06 + neighbours * 0.12, seed: i });
+        smog.push({ x: ox, y: TILE_TOP + 1.1 + b.level * 0.12, z: oz + 0.1, k: 0.35 + b.level * 0.06 + neighbours * 0.12, seed: i });
       } else if (b.zone === "civic") {
-        twinkles.push({ x: t.x, y: TILE_TOP + 0.2, z: oz, k: 1 + b.level * 0.25, seed: i });
+        twinkles.push({ x: ox, y: TILE_TOP + 0.2, z: oz, k: 1 + b.level * 0.25, seed: i });
         for (const u of [tiles[(i - 1 + n) % n], tiles[(i + 1) % n]]) {
-          if (u?.building?.zone === "residential") twinkles.push({ x: u.x, y: TILE_TOP + 0.2, z: u.z + LOT_Z, k: 0.6, seed: i + 0.5 });
+          if (u?.building?.zone === "residential") {
+            const ul = lotTransform(u.lot);
+            twinkles.push({ x: u.x + ul.x, y: TILE_TOP + 0.2, z: u.z + ul.z, k: 0.6, seed: i + 0.5 });
+          }
         }
       }
     });

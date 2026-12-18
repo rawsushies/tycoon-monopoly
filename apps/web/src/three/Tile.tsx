@@ -9,7 +9,7 @@ import type { TileKind, Zone } from "@dd/engine";
 import { CELL } from "../game/boardLayout";
 import { Building } from "./Building";
 import { PALETTE } from "./palette";
-import { makeTileTexture, type TileFace } from "./tileTexture";
+import { makeTileTexture, type LotSide, type TileFace } from "./tileTexture";
 import { TileProp } from "./TileProps";
 import { Toy } from "./Toy";
 
@@ -19,11 +19,23 @@ export const TILE_TOP = TILE_HEIGHT;
 /** Props and buildings stand on the back half of the tile so the label stays readable. */
 export const LOT_Z = -0.2;
 
+/** Side-column lots: distance of the building strip's centre from the tile centre. */
+export const SIDE_LOT_X = 0.27;
+
+/** Lot centre (relative to the tile centre) and the building's yaw so its front faces the road. */
+export function lotTransform(lot: LotSide): { x: number; z: number; rot: number } {
+  if (lot === "left") return { x: -SIDE_LOT_X, z: 0, rot: Math.PI / 2 };
+  if (lot === "right") return { x: SIDE_LOT_X, z: 0, rot: -Math.PI / 2 };
+  return { x: 0, z: LOT_Z, rot: 0 };
+}
+
 export interface TileModel {
   index: number;
   kind: TileKind;
   x: number;
   z: number;
+  /** Where the building lot sits on the tile (see `lotSideFor`). */
+  lot: LotSide;
   face: TileFace;
   building: { level: number; color: string; zone?: Zone; landmark: boolean } | null;
   gala: boolean;
@@ -164,10 +176,11 @@ export function Tile({ tile, motion, onPick }: TileProps) {
   const texture = useMemo(
     () => makeTileTexture(face),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild only when visible text/colours change
-    [face.name, face.accent, face.caption, face.owner, face.corner, face.zone],
+    [face.name, face.accent, face.caption, face.owner, face.corner, face.zone, face.lot],
   );
   useEffect(() => () => texture.dispose(), [texture]);
 
+  const lotPos = lotTransform(tile.lot);
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (e.delta > 8) return; // it was an orbit drag, not a tap
@@ -191,7 +204,7 @@ export function Tile({ tile, motion, onPick }: TileProps) {
           <meshStandardMaterial map={texture} roughness={0.75} />
         </mesh>
       </group>
-      <group position={[0, TILE_TOP, LOT_Z]}>
+      <group position={[lotPos.x, TILE_TOP, lotPos.z]} rotation={[0, lotPos.rot, 0]}>
         {tile.kind !== "city" && <TileProp kind={tile.kind} motion={motion} />}
         {tile.building && (
           <group position={tile.kind === "resort" ? [-0.28, 0, 0.02] : [0, 0, 0]} scale={tile.kind === "resort" ? 0.8 : 1}>

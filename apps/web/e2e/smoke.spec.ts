@@ -102,3 +102,21 @@ test("setup is remembered between visits", async ({ page }) => {
   await expect(page.getByTestId("player-name")).toHaveValue("Remy");
   await expect(page.getByTestId("bot-count-1")).toHaveAttribute("aria-checked", "true");
 });
+
+test("phone layout: compact HUD leaves the board the screen, next tiles fold out", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByTestId("play-button").click();
+  await page.getByTestId("bot-count-3").click();
+  await page.getByTestId("start-match").click();
+  await expect(page.locator("[data-testid=board-canvas] canvas")).toBeVisible({ timeout: 30_000 });
+  const cards = page.locator('[data-testid^="player-card-"]');
+  await expect(cards).toHaveCount(4);
+  // All four players fit on one row.
+  const tops = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await expect(page.getByTestId("upcoming-strip")).toHaveCount(0);
+  await page.getByTestId("upcoming-toggle").click();
+  await expect(page.getByTestId("upcoming-strip")).toBeVisible();
+  await expect(page.getByTestId("roll-button")).toBeVisible();
+});

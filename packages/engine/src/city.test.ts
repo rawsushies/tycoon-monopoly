@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { adjacentParcels, cityStatsOf, isCityMode, parcelIncome } from "./city";
 import { applyAction, getLegalActions, tollFor } from "./engine";
 import { act, card, deepFreeze, game, patch, roll, setup, types } from "./testkit";
-import type { CityConfig, GameEvent, GameState, PlayerId, PropertyState } from "./types";
+import type { CityConfig, FortuneCard, GameEvent, GameState, PlayerId, PropertyState } from "./types";
 
 /** Explicit city config for these tests (independent of defaultBalance). */
 const TEST_CITY: CityConfig = {
@@ -266,5 +266,82 @@ describe("determinism and purity", () => {
     expect(b.state).toEqual(a.state);
     expect(a.events.some((e) => e.type === "zoned")).toBe(true);
     expect(a.events.some((e) => e.type === "cityIncome")).toBe(true);
+  });
+});
+
+describe("district development: landmark gate", () => {
+  const gated = (min: number | undefined, props: Props) =>
+    roll(setup(cityGame(2, { balance: { city: { ...TEST_CITY, landmarkMinDistrictParcels: min } } }), { at: 0, dice: [1, 3], props })).state;
+  const tower = { owner: "a" as const, zone: "residential" as const, level: 3 };
+
+  it("no gate: a tower on a lone parcel can become a landmark", () => {
+    expect(gated(undefined, { 4: tower }).phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 4, maxLevel: 4 });
+  });
+
+  it("gate 2: the landmark needs a second parcel of the district", () => {
+    const lone = gated(2, { 4: tower, 6: { owner: "b", zone: "residential" } });
+    expect(lone.phase.type).not.toBe("awaitBuild");
+    expect(lone.current).toBe(1);
+    expect(gated(2, { 4: tower, 7: { owner: "a", zone: "civic" } }).phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 4, maxLevel: 4 });
+  });
+
+  it("the gate is capped at the district size; lower levels are unaffected", () => {
+    expect(gated(9, { 4: tower, 6: { owner: "a" }, 7: { owner: "a" } }).phase).toMatchObject({ type: "awaitBuild", minLevel: 4 });
+    expect(gated(9, { 4: tower, 6: { owner: "a" } }).phase.type).not.toBe("awaitBuild");
+    expect(gated(9, { 4: { ...tower, level: 1 } }).phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 2, maxLevel: 3 });
+  });
+});
+
+describe("civic services: district income bonus", () => {
+  const civ = (props: Props, bonus: number | null = 0.5) =>
+    setup(cityGame(2, { balance: { city: bonus === null ? TEST_CITY : { ...TEST_CITY, civicDistrictBonus: bonus } } }), { props });
+
+  it("own civic parcels in the district raise non-civic income", () => {
+    expect(parcelIncome(civ({ 4: { owner: "a", zone: "industrial" } }), 4)).toBe(13_000);
+    expect(parcelIncome(civ({ 4: { owner: "a", zone: "industrial" }, 6: { owner: "a", zone: "civic" } }), 4)).toBe(19_500);
+    expect(parcelIncome(civ({ 4: { owner: "a", zone: "industrial" }, 6: { owner: "a", zone: "civic" } }, null), 4)).toBe(13_000);
+    expect(parcelIncome(civ({ 4: { owner: "a", zone: "industrial" }, 6: { owner: "b", zone: "civic" } }), 4)).toBe(13_000);
+    // two civic parcels (× 2) and the whole district (× 2, mixed so no hub); civic itself still earns 0
+    const full = civ({ 4: { owner: "a", zone: "industrial" }, 6: { owner: "a", zone: "civic" }, 7: { owner: "a", zone: "civic" } });
+    expect(parcelIncome(full, 4)).toBe(52_000);
+    expect(parcelIncome(full, 6)).toBe(0);
+  });
+});
+
+describe("city fortune cards", () => {
+  const drawCity = (effect: FortuneCard["effect"], props: Props, cash?: number) =>
+    roll(setup(cityGame(2, { deck: card(effect) }), { at: 0, dice: [1, 2], props, cash }));
+
+  it("cityBoom collects a multiple of the city's gross income", () => {
+    const { state, events } = drawCity({ type: "cityBoom", multiplier: 2 }, { 1: { owner: "a", zone: "residential" } });
+    expect(events).toContainEqual({ type: "cashChanged", playerId: "a", delta: 20_000, reason: "fortune" });
+    expect(state.players[0]!.cash).toBe(2_020_000);
+  });
+
+  it("smogFine charges per industrial unit, liquidation when short, nothing without industry", () => {
+    const props: Props = { 1: { owner: "a", zone: "industrial", level: 1 }, 2: { owner: "a", zone: "industrial" }, 6: { owner: "a", zone: "residential" } };
+    expect(drawCity({ type: "smogFine", perUnit: 30_000 }, props).state.players[0]!.cash).toBe(1_910_000);
+    expect(drawCity({ type: "smogFine", perUnit: 30_000 }, props, 50_000).state.phase).toMatchObject({ type: "awaitLiquidation", amount: 90_000 });
+    const clean = drawCity({ type: "smogFine", perUnit: 30_000 }, { 6: { owner: "a", zone: "residential" } });
+    expect(clean.state.players[0]!.cash).toBe(2_000_000);
+    expect(types(clean.events)).not.toContain("cashChanged");
+  });
+
+  it("festival collects per civic unit", () => {
+    const { state } = drawCity({ type: "festival", perUnit: 50_000 }, { 1: { owner: "a", zone: "civic", level: 2 } });
+    expect(state.players[0]!.cash).toBe(2_150_000);
+  });
+
+  it("city cards are removed from the deck outside city mode", () => {
+    const only = roll(setup(game(2, { deck: card({ type: "cityBoom", multiplier: 2 }) }), { at: 0, dice: [1, 2] }));
+    expect(types(only.events)).not.toContain("fortuneDrawn");
+    const deck: FortuneCard[] = [
+      { id: "boom", title: "B", text: "B", effect: { type: "festival", perUnit: 1 } },
+      { id: "cash", title: "C", text: "C", effect: { type: "gainCash", amount: 1 } },
+    ];
+    for (let seed = 1; seed <= 5; seed++) {
+      const r = roll(setup(game(2, { deck, seed }), { at: 0, dice: [1, 2] }));
+      expect(r.events.find((e) => e.type === "fortuneDrawn")).toMatchObject({ card: { id: "cash" } });
+    }
   });
 });

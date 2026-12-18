@@ -1,6 +1,6 @@
 /** City Tycoon (Phase C): zoning, adjacency, districts, per-turn city economy. See docs/RULES.md. */
 import { emit, playerById, tileAt, type Ctx } from "./state";
-import type { CityConfig, CityStats, GameState, PlayerId, PropertyState, TileIndex, Zone } from "./types";
+import type { CityConfig, CityStats, FortuneEffect, GameState, PlayerId, PropertyState, TileIndex, Zone } from "./types";
 
 /** Zone order used for legal-action enumeration and stats. */
 export const ZONES: readonly Zone[] = ["residential", "commercial", "industrial", "civic"];
@@ -38,6 +38,37 @@ function districtTiles(state: GameState, group: string): TileIndex[] {
     if (t.kind === "city" && t.group === group) out.push(i);
   });
   return out;
+}
+
+/** Civic parcels `owner` holds in district `group`. */
+function ownCivicInDistrict(state: GameState, group: string, owner: PlayerId): number {
+  return districtTiles(state, group).filter((t) => state.properties[t]?.owner === owner && state.properties[t]?.zone === "civic").length;
+}
+
+/**
+ * District development gate: may `owner` build the landmark on `tile`? True outside city mode or
+ * without `landmarkMinDistrictParcels`; otherwise needs ≥ min(gate, district size) own parcels there.
+ */
+export function landmarkAllowed(state: GameState, tile: TileIndex, owner: PlayerId): boolean {
+  const min = state.balance.city?.landmarkMinDistrictParcels;
+  const def = tileAt(state, tile);
+  if (!min || !def || def.kind !== "city") return true;
+  const tiles = districtTiles(state, def.group);
+  return tiles.filter((t) => state.properties[t]?.owner === owner).length >= Math.min(min, tiles.length);
+}
+
+/** Units `playerId` owns in `zone` (each zoned parcel counts `level + 1`). */
+export function zoneUnits(state: GameState, playerId: PlayerId, zone: Zone): number {
+  let n = 0;
+  for (const [k, prop] of Object.entries(state.properties)) {
+    if (prop.owner === playerId && prop.zone === zone && tileAt(state, Number(k))?.kind === "city") n += prop.level + 1;
+  }
+  return n;
+}
+
+/** Fortune effects that only exist in city mode (removed from the deck otherwise). */
+export function isCityFortune(effect: FortuneEffect): boolean {
+  return effect.type === "cityBoom" || effect.type === "smogFine" || effect.type === "festival";
 }
 
 /** District (and hub) multiplier for the parcel `tile` owned by its current owner. 1 outside city mode. */
@@ -122,6 +153,7 @@ function incomeWith(state: GameState, city: CityConfig, tile: TileIndex, prop: P
     case "civic":
       return 0;
   }
+  if (city.civicDistrictBonus) income *= 1 + city.civicDistrictBonus * ownCivicInDistrict(state, def.group, prop.owner);
   return Math.round(income * districtFactor(state, tile));
 }
 

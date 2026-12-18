@@ -1,5 +1,5 @@
 /** Movement, dice and tile resolution. */
-import { isCityMode } from "./city";
+import { cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, zoneUnits } from "./city";
 import { charge } from "./debt";
 import { nextInt, nextRandom } from "./rng";
 import { buildCost, canBeTakenOver, maxAffordableLevel, takeoverPrice, tollFor, underdogOf } from "./rules";
@@ -150,7 +150,8 @@ export function offerUpgrade(ctx: Ctx, tile: TileIndex): boolean {
   const landmark = s.balance.landmarkLevel;
   if (prop.level >= landmark) return false;
   // Below the tower you may build up to the tower; the landmark needs the tower at the start of the visit.
-  const cap = prop.level < landmark - 1 ? landmark - 1 : landmark;
+  // City mode: the landmark also needs enough parcels of the district (district development).
+  const cap = prop.level < landmark - 1 || !landmarkAllowed(s, tile, prop.owner) ? landmark - 1 : landmark;
   const max = maxAffordableLevel(s, tile, prop.level, cap, cash);
   if (max <= prop.level) return false;
   s.phase = { type: "awaitBuild", tile, minLevel: prop.level + 1, maxLevel: max };
@@ -216,7 +217,8 @@ export function resolveTile(ctx: Ctx, depth = 0): void {
 function drawFortune(ctx: Ctx, depth: number): void {
   const s = ctx.s;
   const p = cur(ctx);
-  const deck = s.fortuneDeck;
+  // City cards only exist in city mode; filtering keeps classic draws identical.
+  const deck = isCityMode(s) ? s.fortuneDeck : s.fortuneDeck.filter((c) => !isCityFortune(c.effect));
   if (deck.length === 0) return continueTurn(ctx);
   const r = nextInt(s.rng, 0, deck.length - 1);
   s.rng = r.rng;
@@ -274,6 +276,17 @@ function drawFortune(ctx: Ctx, depth: number): void {
       }
       return continueTurn(ctx);
     }
+    case "cityBoom":
+      addCash(ctx, p, Math.round(e.multiplier * cityStatsOf(s, p.id).gross), "fortune");
+      return continueTurn(ctx);
+    case "smogFine": {
+      const fine = Math.round(e.perUnit * zoneUnits(s, p.id, "industrial"));
+      if (fine <= 0 || charge(ctx, fine, null, { reason: "fortune" })) continueTurn(ctx);
+      return;
+    }
+    case "festival":
+      addCash(ctx, p, Math.round(e.perUnit * zoneUnits(s, p.id, "civic")), "fortune");
+      return continueTurn(ctx);
   }
 }
 

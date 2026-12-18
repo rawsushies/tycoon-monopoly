@@ -1,5 +1,5 @@
 /** Headless bot-vs-bot matches on the real engine. */
-import { chooseAction, makeRng } from "@dd/bots";
+import { chooseAction, makeRng, personalityOf } from "@dd/bots";
 import { defaultBalance, fortuneDeck as defaultDeck, sunnyMetro } from "@dd/content";
 import type { BalanceConfig, BotLevel, FortuneCard, GameState, MapDef, PlayerSetup, Zone } from "@dd/engine";
 import { applyAction, createGame, getLegalActions, netWorth } from "@dd/engine";
@@ -133,5 +133,6 @@ function cityOutcome(state: GameState, incomeNet: number, incomeTurns: number): 
     zones[p.zone]++;
     population[seat]! += (p.level + 1) * cfg.zones[p.zone].population;
   }
-  return { population, zones, incomeNet, incomeTurns };
+  const personalities = state.players.map((p) => personalityOf(state, p.id));
+  return { population, zones, incomeNet, incomeTurns, personalities };
 }
