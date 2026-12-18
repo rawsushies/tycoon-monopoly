@@ -1052,3 +1052,35 @@
   transition: opacity 2s ease;
   pointer-events: none;
 }
+
+/* Human is bankrupt: watch-or-skip banner above the bottom stack. */
+.out-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  max-width: min(100%, 560px);
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+.out-banner__text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.out-banner__btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.out-banner .btn {
+  padding: 6px 12px;
+  font-size: 13px;
+  min-height: 36px;
+}

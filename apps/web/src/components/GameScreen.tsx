@@ -9,6 +9,7 @@ import { EventLog } from "../hud/EventLog";
 import { GameOver } from "../hud/GameOver";
 import { LastAction } from "../hud/LastAction";
 import { MomentOverlay } from "../hud/MomentOverlay";
+import { OutBanner } from "../hud/OutBanner";
 import { PlayerCards } from "../hud/PlayerCards";
 import { TileInspector } from "../hud/TileInspector";
 import { ThreatStrip } from "../hud/ThreatStrip";
@@ -58,6 +59,7 @@ export function GameScreen({ audioControls }: GameScreenProps = {}) {
         </header>
         <Toasts />
         <footer className="hud__bottom">
+          <OutBanner />
           <Tips />
           <UpcomingStrip />
           {!phone && <LastAction />}

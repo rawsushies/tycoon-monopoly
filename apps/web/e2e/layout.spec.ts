@@ -14,6 +14,7 @@ const HUD_BOXES = [
   ".upnext-toggle",
   ".tip",
   ".tip-toggle",
+  ".out-banner",
 ].join(", ");
 
 const CONTROLS = ["roll-button", "build-level-0", "pick-confirm", "pass-button", "skip-button", "bankrupt-button"];
@@ -104,6 +105,11 @@ for (const [w, h] of SIZES) {
     await page.waitForTimeout(300);
     expect(await page.locator(".pcard").count()).toBeGreaterThanOrEqual(2);
     expect(await overlaps(page)).toEqual([]);
+    // Settled: every player card fully on-screen and evenly stacked (a stacked FLIP once flung cards away).
+    const tops = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".pcard")].map((e) => e.getBoundingClientRect()).map((r) => ({ t: r.top, b: r.bottom, l: r.left, r: r.right })));
+    for (const r of tops) expect(r.t >= -1 && r.l >= -1 && r.b <= h + 1 && r.r <= w + 1).toBe(true);
+    // Cards laid in one column or row must not drift apart: gaps between neighbours stay small.
+    for (let i = 0; i < tops.length; i++) for (let j = i + 1; j < tops.length; j++) expect(Math.abs(tops[i]!.t - tops[j]!.t) < h / 2 || h < 500).toBe(true);
   });
 }
 

@@ -182,7 +182,8 @@ export function PlayerCards() {
   const view = useGameStore((s) => s.view);
   const reduced = useGameStore((s) => s.reducedMotion);
   const els = useRef(new Map<string, HTMLLIElement>());
-  const rects = useRef(new Map<string, DOMRect>());
+  const rects = useRef(new Map<string, { x: number; y: number }>());
+  const flights = useRef(new Map<string, Animation>());
   const order = useRef<string[]>([]);
 
   const ranked = useMemo(() => {
@@ -200,18 +201,27 @@ export function PlayerCards() {
   if (ranked) order.current = ranked.ids;
 
   // FLIP: slide cards from their old slot to the new one when the ranking changes.
+  // Positions come from offsetTop/offsetLeft (layout only, so the turn card's scale and in-flight
+  // transforms never leak in) and any running slide is cancelled first, so fast reorders at Skip
+  // speed can never stack translations and fling a card off-screen.
   useLayoutEffect(() => {
-    const next = new Map<string, DOMRect>();
-    for (const [id, el] of els.current) next.set(id, el.getBoundingClientRect());
+    for (const a of flights.current.values()) a.cancel();
+    flights.current.clear();
+    const next = new Map<string, { x: number; y: number }>();
+    for (const [id, el] of els.current) next.set(id, { x: el.offsetLeft, y: el.offsetTop });
     if (!reduced && typeof Element !== "undefined" && "animate" in Element.prototype) {
       for (const [id, el] of els.current) {
         const a = rects.current.get(id);
         const b = next.get(id);
         if (!a || !b) continue;
-        const dx = a.left - b.left;
-        const dy = a.top - b.top;
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
         if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue;
-        el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: 480, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
+        const anim = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: 480, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
+        flights.current.set(id, anim);
+        anim.onfinish = () => {
+          if (flights.current.get(id) === anim) flights.current.delete(id);
+        };
       }
     }
     rects.current = next;
