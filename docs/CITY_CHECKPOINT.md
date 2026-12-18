@@ -15,6 +15,7 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - [x] E4 done (paused 3.5h by usage limit; commit + artifact v 1797576576-8226): rules = comeback rules (leader-wins 70%→≤65, 2p bankrupt 37%→≤30), 2nd map Harbor Bay, bot map-agnostic; web = desktop left-column overlap fix + layout e2e, central growing Metro skyline, construction juice, map select, day cycle
 - [x] E5 done (artifact v 1797577940-da4f): web(opus) = Metro visual quality, city audio, phone perf tier, a11y; rules(sonnet) = small tenant relief for 3/4p leader-wins, final balance table
 - [x] E6 done (artifact v 1797578432-3bc7); README/PLAN updated: web = save/resume, game-over chart, bot personality bubbles; reviewer(sonnet) = engine/bots bug hunt + city fuzz test
-- [ ] E7 (running 14:25 WIB): web = how-to-play screen, zone advisor deltas, QA sweep both maps + phone landscape
+- [x] E7 done (artifact v 1797579889-441f): web = how-to-play screen, zone advisor deltas, QA sweep both maps + phone landscape
+- [ ] E8 (running 14:46 WIB, sonnet): left player-card column off-screen/gaps bug (r7-harbor-bay-mid.png), spectator banner after human bust
 - [ ] FINAL (by ~03:00 WIB): full CI set, 4000-game report in balance.ts, artifact, PR #3 ready-for-review + summary; ask user before merging to main (Pages). Delete trigger trig_01BvszKGEt3siAdyUNQHTiow.
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
