@@ -22,6 +22,7 @@ import { CityTraffic } from "./CityTraffic";
 import { ZoneWindowGlow } from "./ZoneBuildings";
 import { Districts } from "./Districts";
 import { Metro } from "./Metro";
+import { CityEvents } from "./CityEvents";
 
 function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
   const view = useGameStore((s) => s.view);
@@ -131,6 +132,7 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
       <CityLife tiles={tiles} />
       <CityTraffic tiles={tiles} sideLength={game.map.sideLength} />
       <Metro game={game} view={view} />
+      <CityEvents game={game} view={view} tiles={tiles} />
       {tier > 0 && <Particles />}
       <Celebrations positionOf={positionOf} />
     </>

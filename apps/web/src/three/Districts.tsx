@@ -162,7 +162,18 @@ function District({ d, motion }: { d: DistrictModel; motion: boolean }) {
   const flag = useRef<Group>(null);
   const seed = useMemo(() => d.x * 3.1 + d.z * 1.7, [d.x, d.z]);
   const pop = useRef(0);
+  const monument = useRef<Group>(null);
+  const mono = useRef(0);
   useFrame((_, dt) => {
+    // Hub monument: pops up (elastic) a beat after the banner rises.
+    const m = monument.current;
+    if (m) {
+      mono.current = motion ? Math.min(1.4, mono.current + dt) : 1.4;
+      const t = Math.max(0, Math.min(1, (mono.current - 0.4) / 0.6));
+      const s = t <= 0 ? 0.001 : 1.3 * (1 - Math.cos(t * Math.PI * 3) * Math.exp(-t * 5));
+      m.scale.set(s, s, s);
+      m.rotation.y = motion ? performance.now() / 2400 : 0;
+    }
     const g = flag.current;
     if (!g) return;
     // Raise the banner once when the district is completed, then sway gently.
@@ -192,6 +203,23 @@ function District({ d, motion }: { d: DistrictModel; motion: boolean }) {
           <cylinderGeometry args={[0.09, 0.1, 0.06, 14]} />
           <Toy color={shade(d.color, 0.1)} />
         </mesh>
+        {d.hub && (
+          // Hub monument beside the pole: plinth, zone-coloured obelisk and a glowing orb.
+          <group ref={monument} position={[-0.2, 0, 0.04]} scale={0.001}>
+            <mesh position={[0, 0.05, 0]} raycast={() => null}>
+              <cylinderGeometry args={[0.11, 0.13, 0.1, 6]} />
+              <Toy color={PALETTE.white} />
+            </mesh>
+            <mesh position={[0, 0.3, 0]} rotation={[0, Math.PI / 4, 0]} raycast={() => null}>
+              <coneGeometry args={[0.075, 0.42, 4]} />
+              <Toy color={hubTint} emissive={hubTint} glow={0.2} />
+            </mesh>
+            <mesh position={[0, 0.56, 0]} raycast={() => null}>
+              <sphereGeometry args={[0.045, 10, 8]} />
+              <Toy color={PALETTE.gold} emissive={PALETTE.gold} glow={0.6} />
+            </mesh>
+          </group>
+        )}
         <group ref={flag}>
           <mesh material={bannerMaterial(d.color, d.hub)} position={[0.33, 0, 0]} raycast={() => null}>
             <planeGeometry args={[0.64, 0.48]} />

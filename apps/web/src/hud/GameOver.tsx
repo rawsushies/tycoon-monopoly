@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { cityStatsOf, metropolisTarget } from "../game/city";
 import { netWorth } from "../game/engineAdapter";
 import { formatMoney } from "../game/format";
 import { winReasonText, winReasonTitle } from "../game/labels";
 import { selectIdle, useGameStore } from "../game/store";
+import { useQuality } from "../three/quality";
 import { useHudStore } from "./hudStore";
 import { NetWorthChart } from "./NetWorthChart";
 import { personalityFor } from "./lib/quips";
@@ -33,6 +35,8 @@ function Confetti() {
   );
 }
 
+const SKYLINE_HOLD_MS = 2600;
+
 export function GameOver() {
   const game = useGameStore((s) => s.game);
   const idle = useGameStore(selectIdle);
@@ -41,7 +45,18 @@ export function GameOver() {
   const goTo = useGameStore((s) => s.goTo);
   const stats = useHudStore((s) => s.stats);
   const history = useGameStore((s) => s.history);
-  if (!game?.winner || !idle) return null;
+  // Metropolis win: hold the results a moment so the skyline light show (3D) can be seen.
+  const tier = useQuality((s) => s.tier);
+  const calm = useGameStore((s) => s.reducedMotion || s.speed === "skip");
+  const showKey = game?.winner?.reason === "metropolis" && idle ? `${game.seed}:${game.round}:${game.winner.playerId}` : null;
+  const [released, setReleased] = useState<string | null>(null);
+  const hold = showKey !== null && released !== showKey && tier > 0 && !calm;
+  useEffect(() => {
+    if (!hold) return;
+    const t = setTimeout(() => setReleased(showKey), SKYLINE_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [hold, showKey]);
+  if (!game?.winner || !idle || hold) return null;
   const winner = game.players.find((p) => p.id === game.winner?.playerId);
   const ranking = game.players
     .map((p) => ({ player: p, worth: p.bankrupt ? 0 : netWorth(game, p.id) }))
