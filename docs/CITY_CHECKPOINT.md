@@ -20,7 +20,7 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - [x] E9 done (maple-hollow map; artifact v 1797581286-554e): web = 3D city-event visuals (cards, takeover, bust, metropolis beacon, hub monument); content(sonnet) = 3rd map maple-hollow
 - [x] E10 done (artifact v 1797581787-927f): bundle split + loading screen, Daily City challenge
 - [ ] E10b (running 15:18 WIB): game-feel playtest at 1x + top fixes (notes: scratchpad/playtest-r11.md)
-- [ ] E11: final balance re-run (2/3/4p, 3 maps) after all changes; update balance.ts header
+- [x] E11 final 4000-game table, all 3 maps (balance.ts header, 8439ee6)
 - [ ] E12 (~02:00 WIB): update PR #3 description, final screenshots
 - [ ] FINAL (by ~03:00 WIB): full CI set, 4000-game report in balance.ts, artifact, PR #3 ready-for-review + summary; ask user before merging to main (Pages). Delete trigger trig_01BvszKGEt3siAdyUNQHTiow.
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
