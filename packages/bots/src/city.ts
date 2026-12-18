@@ -11,6 +11,7 @@ import type {
   CityConfig,
   CityStats,
   GameState,
+  PerkId,
   PlayerId,
   TileIndex,
   Zone,
@@ -44,8 +45,26 @@ export function personalityOf(state: GameState, playerId: PlayerId): Personality
     0,
     state.players.findIndex((p) => p.id === playerId),
   );
-  const offset = Math.abs(Math.trunc(state.seed)) % PERSONALITIES.length;
+  return personalityForSeat(state.seed, seat);
+}
+
+/** Personality of `seat` in a game with `seed` (the same rotation as `personalityOf`). */
+export function personalityForSeat(seed: number, seat: number): Personality {
+  const offset = Math.abs(Math.trunc(seed)) % PERSONALITIES.length;
   return PERSONALITIES[(seat + offset) % PERSONALITIES.length]!;
+}
+
+/** Mayor perk each personality takes (matches its zone preference). */
+export const PERSONALITY_PERK: Record<Personality, PerkId> = {
+  mayor: "patron",
+  merchant: "shopkeeper",
+  industrialist: "baron",
+  shark: "planner",
+};
+
+/** The perk a bot in `seat` takes at setup in a game with `seed` (deterministic). */
+export function botPerkFor(seed: number, seat: number): PerkId {
+  return PERSONALITY_PERK[personalityForSeat(seed, seat)];
 }
 
 export function cityOf(state: GameState): CityConfig | undefined {

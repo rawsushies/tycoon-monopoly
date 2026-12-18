@@ -1,7 +1,7 @@
 /** City Tycoon (Phase C): zoning, adjacency, districts, per-turn city economy. See docs/RULES.md. */
 import { leaderOf, underdogOf } from "./rules";
 import { emit, playerById, tileAt, type Ctx } from "./state";
-import type { CityConfig, CityStats, FortuneEffect, GameState, PlayerId, PropertyState, TileIndex, Zone } from "./types";
+import type { CityConfig, CityStats, FortuneEffect, GameState, PerkDef, PlayerId, PropertyState, TileIndex, Zone } from "./types";
 
 /** Zone order used for legal-action enumeration and stats. */
 export const ZONES: readonly Zone[] = ["residential", "commercial", "industrial", "civic"];
@@ -9,6 +9,20 @@ export const ZONES: readonly Zone[] = ["residential", "commercial", "industrial"
 /** City Tycoon rules are on when the effective balance has a `city` config. */
 export function isCityMode(state: GameState): boolean {
   return state.balance.city !== undefined;
+}
+
+const NO_PERK: PerkDef = {};
+
+/** The mayor perk modifiers of `playerId` (an empty def when none, or outside city mode). */
+export function perkOf(state: GameState, playerId: PlayerId): PerkDef {
+  const perk = playerById(state, playerId)?.perk;
+  return (perk && state.balance.city?.perks?.[perk]) || NO_PERK;
+}
+
+/** Pollution factor of the owner of `tile` (Industrial Baron). */
+function pollutionFactorAt(state: GameState, tile: TileIndex): number {
+  const owner = state.properties[tile]?.owner;
+  return owner === undefined ? 1 : (perkOf(state, owner).pollutionFactor ?? 1);
 }
 
 /** The board neighbours (index ± 1, wrapping) of `tile` that are city parcels. */
@@ -43,7 +57,8 @@ function districtTiles(state: GameState, group: string): TileIndex[] {
 
 /** Civic parcels `owner` holds in district `group`. */
 function ownCivicInDistrict(state: GameState, group: string, owner: PlayerId): number {
-  return districtTiles(state, group).filter((t) => state.properties[t]?.owner === owner && state.properties[t]?.zone === "civic").length;
+  const n = districtTiles(state, group).filter((t) => state.properties[t]?.owner === owner && state.properties[t]?.zone === "civic").length;
+  return n * (1 + (perkOf(state, owner).civicDistrictExtra ?? 0));
 }
 
 /**
@@ -67,7 +82,7 @@ export function rezoneCost(state: GameState, tile: TileIndex): number | null {
   const rate = state.balance.city?.rezoneCostRate;
   const prop = state.properties[tile];
   if (rate === undefined || !prop?.zone || tileAt(state, tile)?.kind !== "city") return null;
-  return Math.round(prop.value * rate);
+  return Math.round(prop.value * rate * (perkOf(state, prop.owner).rezoneCostFactor ?? 1));
 }
 
 /** Whether `playerId` (standing in awaitBuild on `tile`) may rezone it now (ignores the once-per-visit flag). */
@@ -129,6 +144,8 @@ function totalsOf(state: GameState, city: CityConfig, playerId: PlayerId): Total
   let pollution = 0;
   let civic = 0;
   let adjacency = 0;
+  const perk = perkOf(state, playerId);
+  const ownPollution = perk.pollutionFactor ?? 1;
   for (const [k, prop] of Object.entries(state.properties)) {
     const tile = Number(k);
     if (prop.owner !== playerId || !prop.zone || tileAt(state, tile)?.kind !== "city") continue;
@@ -136,7 +153,7 @@ function totalsOf(state: GameState, city: CityConfig, playerId: PlayerId): Total
     const u = prop.level + 1;
     population += u * z.population;
     jobs += u * z.jobs;
-    pollution += u * z.pollution;
+    pollution += u * z.pollution * ownPollution;
     civic += u * z.happiness;
     if (prop.zone === "residential") {
       for (const t of adjacentParcels(state, tile)) {
@@ -144,11 +161,11 @@ function totalsOf(state: GameState, city: CityConfig, playerId: PlayerId): Total
         if (!nz) continue;
         const nu = unitsOf(state, t);
         if (nz === "civic") adjacency += city.adjacencyCivicHappiness * nu;
-        adjacency -= city.adjacencyPollutionHappiness * nu * city.zones[nz].pollution;
+        adjacency -= city.adjacencyPollutionHappiness * nu * city.zones[nz].pollution * pollutionFactorAt(state, t);
       }
     }
   }
-  const happiness = city.baseHappiness + civic - pollution + adjacency;
+  const happiness = city.baseHappiness + (perk.happiness ?? 0) + civic - pollution + adjacency;
   const demand = jobs > 0 ? clamp(population / jobs, city.demandFactorMin, city.demandFactorMax) : 1;
   return { population, jobs, pollution, happiness, demand };
 }
@@ -157,7 +174,7 @@ function incomeWith(state: GameState, city: CityConfig, tile: TileIndex, prop: P
   const def = tileAt(state, tile);
   if (!def || def.kind !== "city" || !prop.zone) return 0;
   const z = city.zones[prop.zone];
-  let income = def.price * z.incomeRate * (prop.level + 1);
+  let income = def.price * z.incomeRate * (prop.level + 1) * (perkOf(state, prop.owner).incomeFactor?.[prop.zone] ?? 1);
   const near = adjacentParcels(state, tile).map((n) => zoneOf(state, n));
   switch (prop.zone) {
     case "residential":

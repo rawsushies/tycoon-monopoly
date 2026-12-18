@@ -20,6 +20,8 @@ export interface CliOptions {
   help: boolean;
   /** Exploit search: one rotating seat always zones this zone. */
   forceZone?: Zone;
+  /** City mode: bots take no mayor perk. */
+  noPerks?: boolean;
   /** Map id from @dd/content `maps` (default: the launch map). */
   map?: string;
 }
@@ -39,6 +41,7 @@ export const USAGE = `Usage: pnpm sim -- [options]
                      --set 'lateTollEscalation={"startRound":18,"perRound":0.1}'
   --force-zone <z>   exploit search: one seat (rotating by game) always zones z
                      (residential, commercial, industrial, civic) and never rezones
+  --no-perks         city mode: bots take no mayor perk (default: the perk of their personality)
   --map <id>         board map id (${maps.map((m) => m.id).join(", ")}; default ${maps[0]!.id})
   --json             print machine-readable JSON instead of a table
   -h, --help         show this help`;
@@ -80,6 +83,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
       compare: { type: "boolean", default: false },
       set: { type: "string", multiple: true },
       "force-zone": { type: "string" },
+      "no-perks": { type: "boolean" },
       map: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -116,5 +120,6 @@ export function parseCliArgs(argv: string[]): CliOptions {
     help: values.help ?? false,
     ...(forceZone ? { forceZone: forceZone as Zone } : {}),
     ...(map ? { map } : {}),
+    ...(values["no-perks"] ? { noPerks: true } : {}),
   };
 }

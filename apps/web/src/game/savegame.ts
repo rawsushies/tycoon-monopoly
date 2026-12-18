@@ -41,6 +41,7 @@ export function newRecord(state: GameState, mapId: string): SaveRecord {
     players: state.players.map((p) => {
       const out: PlayerSetup = { id: p.id, name: p.name, color: p.color, isBot: p.isBot };
       if (p.botLevel) out.botLevel = p.botLevel;
+      if (p.perk) out.perk = p.perk;
       return out;
     }),
     actions: [],

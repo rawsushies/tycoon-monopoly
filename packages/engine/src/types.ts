@@ -179,6 +179,25 @@ export interface CityConfig {
   tenantReliefRate?: number;
   /** Comeback: the strictly richest live player pays this × their gross city income at the start of their turn. Absent/0 = off. */
   leaderLevyRate?: number;
+  /** Mayor perks by id (see `PerkDef`, docs/RULES.md "Mayor perks"). A player's perk only exists if defined here. */
+  perks?: Partial<Record<PerkId, PerkDef>>;
+}
+
+/** Mayor perk a player picks at setup (city mode only). */
+export type PerkId = "planner" | "baron" | "shopkeeper" | "patron";
+
+/** Owner-only modifiers of a mayor perk. Every field is optional; absent = neutral. */
+export interface PerkDef {
+  /** Rezone cost × this. */
+  rezoneCostFactor?: number;
+  /** Added to the owner's city happiness. */
+  happiness?: number;
+  /** Pollution of the owner's parcels × this (own city and the adjacency penalty they cause). */
+  pollutionFactor?: number;
+  /** Gross income of the owner's parcels of a zone × this. */
+  incomeFactor?: Partial<Record<Zone, number>>;
+  /** Each own civic parcel counts 1 + this toward `civicDistrictBonus`. */
+  civicDistrictExtra?: number;
 }
 
 export type FortuneEffect =
@@ -216,6 +235,8 @@ export interface PlayerSetup {
   color: string;
   isBot: boolean;
   botLevel?: BotLevel;
+  /** City mode: the player's mayor perk (dropped by `createGame` unless `balance.city.perks` defines it). */
+  perk?: PerkId;
 }
 
 export interface PlayerState extends PlayerSetup {

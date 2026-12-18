@@ -67,6 +67,9 @@ test("title → setup → match with 3 bots → roll and play a few rounds", asy
   await page.getByTestId("player-name").fill("Tester");
   await page.getByTestId("bot-count-3").click();
   await page.getByTestId("seed").fill("2024");
+  await page.getByTestId("perk-shopkeeper").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("perk-shopkeeper")).toHaveAttribute("aria-checked", "true");
   await page.getByTestId("start-match").click();
 
   // Board + HUD render
@@ -74,6 +77,8 @@ test("title → setup → match with 3 bots → roll and play a few rounds", asy
   await expect(page.locator("[data-testid=board-canvas] canvas")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('[data-testid^="player-card-"]')).toHaveCount(4);
   await expect(page.getByTestId("player-card-p0")).toContainText("Tester");
+  await expect(page.getByTestId("perk-badge-p0")).toHaveAttribute("aria-label", /Shopkeeper/);
+  await expect(page.locator('[data-testid^="perk-badge-"]')).toHaveCount(4);
   await expect(page.getByTestId("round-counter")).toContainText("Round 1/");
   await expect(page.getByTestId("city-panel")).toContainText("Your city");
 

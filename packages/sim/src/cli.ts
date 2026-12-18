@@ -23,6 +23,7 @@ function batch(opts: CliOptions, players: number, balance: BalanceConfig, label:
     rotateLevels: rotated,
     balance,
     forceZone: opts.forceZone,
+    noPerks: opts.noPerks,
     map: maps.find((m) => m.id === opts.map),
     onProgress: progress
       ? (done, total) => {

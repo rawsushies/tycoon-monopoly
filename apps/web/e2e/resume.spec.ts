@@ -30,6 +30,7 @@ test("a match survives a page reload: Continue restores the same round and cash"
   await page.getByTestId("play-button").click();
   await page.getByTestId("bot-count-3").click();
   await page.getByTestId("seed").fill("777");
+  await page.getByTestId("perk-baron").click();
   await page.getByTestId("start-match").click();
   await expect(page.getByTestId("game-screen")).toBeVisible();
 
@@ -44,6 +45,7 @@ test("a match survives a page reload: Continue restores the same round and cash"
   await expect(cont).toContainText(`Round ${before.round}`);
   await cont.click();
   await expect(page.getByTestId("game-screen")).toBeVisible();
+  await expect(page.getByTestId("perk-badge-p0")).toHaveAttribute("aria-label", /Industrial Baron/);
 
   const after = await waitForHumanIdle(page);
   expect({ round: after.round, phase: after.phase, current: after.current, cash: after.cash }).toEqual({

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { adjacentParcels, cityStatsOf, isCityMode, leaderLevyOf, parcelIncome } from "./city";
-import { applyAction, getLegalActions, tollFor } from "./engine";
+import { fortuneDeck } from "@dd/content";
+import { testBalance, testMap } from "@dd/content/testing";
+import { adjacentParcels, cityStatsOf, isCityMode, leaderLevyOf, parcelIncome, rezoneCost } from "./city";
+import { applyAction, createGame, getLegalActions, tollFor } from "./engine";
 import { act, card, deepFreeze, game, patch, roll, setup, types } from "./testkit";
-import type { CityConfig, FortuneCard, GameEvent, GameState, PlayerId, PropertyState } from "./types";
+import type { BalanceConfig, CityConfig, FortuneCard, GameEvent, GameState, PerkId, PlayerId, PropertyState } from "./types";
 
 /** Explicit city config for these tests (independent of defaultBalance). */
 const TEST_CITY: CityConfig = {
@@ -509,5 +511,80 @@ describe("comeback: tenant relief", () => {
     // 3 players: c is richer than the owner b.
     expect(land(1_000_000, 0.5, 3, (d) => void (d.players[2]!.cash = 5_000_000))).toMatchObject({ amount: 26_000 });
     expect(land(1_000_000, 0.5, 3, (d) => void (d.players[2]!.cash = 1_500_000))).toMatchObject({ amount: 13_000 });
+  });
+});
+
+describe("mayor perks", () => {
+  const PERKS: CityConfig["perks"] = {
+    planner: { rezoneCostFactor: 0.5, happiness: 10 },
+    baron: { pollutionFactor: 0.5 },
+    shopkeeper: { incomeFactor: { commercial: 1.5 } },
+    patron: { civicDistrictExtra: 1 },
+  };
+  const PK: CityConfig = { ...TEST_CITY, perks: PERKS, rezoneCostRate: 0.2, civicDistrictBonus: 0.5 };
+  const perked = (perks: Partial<Record<PlayerId, PerkId>>, props: Props, city: CityConfig = PK) =>
+    patch(setup(cityGame(2, { balance: { city } }), { props }), (d) => {
+      for (const p of d.players) if (perks[p.id]) p.perk = perks[p.id];
+    });
+
+  it("createGame keeps a perk only when balance.city.perks defines it", () => {
+    const players = (perk: PerkId) => [
+      { id: "a", name: "A", color: "#000", isBot: false, perk },
+      { id: "b", name: "B", color: "#000", isBot: false },
+    ];
+    const make = (balance: BalanceConfig) => createGame({ seed: 1, map: testMap, balance, fortuneDeck, players: players("baron") });
+    expect(make({ ...testBalance, city: PK }).players.map((p) => p.perk)).toEqual(["baron", undefined]);
+    expect(make(testBalance).players[0]).not.toHaveProperty("perk");
+    expect(make({ ...testBalance, city: TEST_CITY }).players[0]).not.toHaveProperty("perk");
+    expect(make({ ...testBalance, city: { ...PK, perks: { planner: {} } } }).players[0]).not.toHaveProperty("perk");
+  });
+
+  it("Urban Planner: half-price rezoning and +happiness", () => {
+    const ind = { owner: "a" as const, zone: "industrial" as const, value: 130_000 };
+    expect(rezoneCost(perked({}, { 4: ind }), 4)).toBe(26_000);
+    expect(rezoneCost(perked({ a: "planner" }, { 4: ind }), 4)).toBe(13_000);
+    expect(rezoneCost(perked({ b: "planner" }, { 4: ind }), 4)).toBe(26_000);
+    const s = deepFreeze(patch(roll(setup(cityGame(2, { balance: { city: PK } }), { at: 0, dice: [1, 3], props: { 4: ind } })).state, (d) => {
+      d.players[0]!.perk = "planner";
+    }));
+    const { events } = act(s, { type: "rezone", playerId: "a", zone: "commercial" });
+    expect(events).toEqual([{ type: "rezoned", playerId: "a", tile: 4, from: "industrial", to: "commercial", cost: 13_000 }]);
+    const res = perked({ a: "planner" }, { 1: { owner: "a", zone: "residential" } });
+    expect(cityStatsOf(res, "a").happiness).toBe(60);
+    expect(parcelIncome(res, 1)).toBe(12_000); // 100K × 0.1 × 60/50
+  });
+
+  it("Industrial Baron: own pollution and the adjacency penalty it causes are scaled", () => {
+    const own = { 1: { owner: "a" as const, zone: "residential" as const }, 2: { owner: "a" as const, zone: "industrial" as const, level: 1 } };
+    expect(cityStatsOf(perked({}, own), "a")).toMatchObject({ happiness: 30, pollution: 10 });
+    expect(cityStatsOf(perked({ a: "baron" }, own), "a")).toMatchObject({ happiness: 40, pollution: 5 });
+    const rival = { 1: { owner: "a" as const, zone: "residential" as const }, 2: { owner: "b" as const, zone: "industrial" as const, level: 1 } };
+    expect(cityStatsOf(perked({}, rival), "a").happiness).toBe(40);
+    expect(cityStatsOf(perked({ b: "baron" }, rival), "a").happiness).toBe(45);
+    expect(cityStatsOf(perked({ a: "baron" }, rival), "a").happiness).toBe(40);
+  });
+
+  it("Shopkeeper: own commercial income × factor, nobody else's", () => {
+    const props = { 4: { owner: "a" as const, zone: "commercial" as const }, 1: { owner: "b" as const, zone: "commercial" as const } };
+    expect(parcelIncome(perked({}, props), 4)).toBe(6_500); // 130K × 0.1 × demand 0.5
+    const s = perked({ a: "shopkeeper" }, props);
+    expect(parcelIncome(s, 4)).toBe(9_750);
+    expect(parcelIncome(s, 1)).toBe(5_000);
+    expect(cityStatsOf(s, "a").gross).toBe(9_750);
+  });
+
+  it("Civic Patron: own civic parcels count extra toward the civic district bonus", () => {
+    const props = { 4: { owner: "a" as const, zone: "industrial" as const }, 6: { owner: "a" as const, zone: "civic" as const } };
+    expect(parcelIncome(perked({}, props), 4)).toBe(19_500); // × (1 + 0.5)
+    expect(parcelIncome(perked({ a: "patron" }, props), 4)).toBe(26_000); // × (1 + 0.5 × 2)
+    expect(parcelIncome(perked({ a: "patron" }, props), 6)).toBe(0);
+  });
+
+  it("perks are ignored outside city mode", () => {
+    const s = patch(setup(game(2), { props: { 4: { owner: "a" } } }), (d) => {
+      d.players[0]!.perk = "shopkeeper";
+    });
+    expect(parcelIncome(s, 4)).toBe(0);
+    expect(rezoneCost(s, 4)).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ import { cityStatsOf } from "../game/city";
 import { Avatar } from "../components/Avatar";
 import { AnimatedMoney } from "../components/AnimatedNumber";
 import { Clover } from "../components/Clover";
-import { netWorth } from "../game/engineAdapter";
+import { netWorth, perkInfo } from "../game/engineAdapter";
 import { formatDelta, formatMoney } from "../game/format";
 import { useGameStore } from "../game/store";
 import type { BoardView } from "../game/view";
@@ -94,6 +94,7 @@ function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, c
   const luckMax = Math.min(5, Math.max(game.balance.luckCharges ?? 0, luck));
   const spentSlot = useSpentSlot(luck);
   const personality = player.isBot ? personalityFor(player.name, botIndex) : null;
+  const perk = perkInfo(player.perk);
   const mood = bankrupt ? "sad" : napping ? "sleepy" : (bubble?.mood ?? (isTurn ? "cheer" : "happy"));
   const classes = ["pcard", isTurn && "is-turn", bankrupt && "is-bankrupt", rank === 1 && !bankrupt && "is-leader"].filter(Boolean).join(" ");
   const fraction = bankrupt ? 0 : worthFraction(worth, best);
@@ -118,6 +119,11 @@ function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, c
           {player.isBot && (
             <span className="pcard__lvl" title={personality?.title}>
               {player.botLevel ?? "bot"}
+            </span>
+          )}
+          {perk && (
+            <span className="pcard__perk" title={`${perk.name}: ${perk.effect}`} aria-label={`Perk: ${perk.name}. ${perk.effect}`} data-testid={`perk-badge-${player.id}`}>
+              {perk.icon}
             </span>
           )}
           {isTurn && <span className="pcard__turn">Turn</span>}

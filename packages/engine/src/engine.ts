@@ -19,7 +19,7 @@ export { getLegalActions } from "./legal";
 export { buildCost, canBeTakenOver, leaderOf, netWorth, sideOf, takeoverPrice, tollFor, underdogOf } from "./rules";
 export { mergeBalance, tollEscalation, tollEscalationOf } from "./balance";
 export { lineTiles, monopolyOf } from "./win";
-export { adjacentParcels, cityStatsOf, councilGrantOf, leaderLevyOf, tollReliefFactor, isCityFortune, isCityMode, landmarkAllowed, parcelIncome, rezoneCost, zoneUnits, ZONES } from "./city";
+export { adjacentParcels, cityStatsOf, perkOf, councilGrantOf, leaderLevyOf, tollReliefFactor, isCityFortune, isCityMode, landmarkAllowed, parcelIncome, rezoneCost, zoneUnits, ZONES } from "./city";
 
 /**
  * Build initial state; phase = awaitRoll for players[0], round 1. Emits nothing (UI may show gameStarted).
@@ -40,8 +40,10 @@ export function createGame(config: GameConfig): GameState {
     fortuneDeck: config.fortuneDeck,
     seed: config.seed,
     rng: seedToRng(config.seed),
-    players: players.map((setup, seat) => ({
+    players: players.map(({ perk, ...setup }, seat) => ({
       ...setup,
+      // A perk only exists when the city config defines it (classic games never carry one).
+      ...(perk && balance.city?.perks?.[perk] ? { perk } : {}),
       cash: balance.startingCash + seat * (balance.seatCashBonus ?? 0),
       position: 0,
       islandTurns: 0,

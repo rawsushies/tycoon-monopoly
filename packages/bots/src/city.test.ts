@@ -3,7 +3,7 @@ import { testBalance, testMap } from "@dd/content/testing";
 import type { Action, BalanceConfig, BotLevel, CityConfig, GameState, Zone } from "@dd/engine";
 import { applyAction, createGame, getLegalActions } from "@dd/engine";
 import { describe, expect, it } from "vitest";
-import { PERSONALITIES, cityStats, personalityOf } from "./city";
+import { PERSONALITIES, PERSONALITY_PERK, botPerkFor, cityStats, personalityOf } from "./city";
 import { tollFor } from "./analysis";
 import { chooseAction, makeRng } from "./index";
 
@@ -112,6 +112,16 @@ describe("city mode bots", () => {
     const t = newGame(2);
     expect(t.players.map((p) => personalityOf(t, p.id))).toEqual(rot(t.seed));
     expect(new Set(s.players.map((p) => personalityOf(s, p.id))).size).toBe(4);
+  });
+
+  it("gives each bot the perk of its personality: four seats, four different perks", () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const s = newGame(seed);
+      const perks = s.players.map((_, seat) => botPerkFor(seed, seat));
+      expect(perks).toEqual(s.players.map((p) => PERSONALITY_PERK[personalityOf(s, p.id)]));
+      expect(new Set(perks).size).toBe(4);
+    }
+    expect(PERSONALITY_PERK).toEqual({ mayor: "patron", merchant: "shopkeeper", industrialist: "baron", shark: "planner" });
   });
 
   /** Puts p0 on `tile` with the build phase open (unowned, needsZone) and given owned parcels. */

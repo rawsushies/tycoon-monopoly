@@ -49,6 +49,7 @@ export function runBatch(opts: BatchOptions): BatchResult {
         balance: opts.balance,
         fortuneDeck: opts.fortuneDeck,
         maxSteps: opts.maxSteps,
+        ...(opts.noPerks ? { noPerks: true } : {}),
         ...(opts.forceZone ? { forceZone: { seat: g % opts.players, zone: opts.forceZone } } : {}),
       }),
     );

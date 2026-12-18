@@ -186,6 +186,11 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+.pcard__perk {
+  font-size: 13px;
+  line-height: 1;
+  cursor: help;
+}
 .pcard__cash {
   font-size: 21px;
   font-weight: 900;

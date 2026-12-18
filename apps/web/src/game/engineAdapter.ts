@@ -4,8 +4,8 @@
  */
 import * as engine from "@dd/engine";
 import * as bots from "@dd/bots";
-import { defaultBalance, fortuneDeck, maps } from "@dd/content";
-import type { Action, ApplyResult, BotLevel, GameState, MapDef, PlayerId, PlayerSetup, TileIndex } from "@dd/engine";
+import { defaultBalance, fortuneDeck, maps, PERK_IDS, perkEffect, perks } from "@dd/content";
+import type { Action, ApplyResult, BotLevel, GameState, MapDef, PerkId, PlayerId, PlayerSetup, TileIndex } from "@dd/engine";
 
 /** Kept for the debug snapshot (`window.__dd`) and tests; the engine is always real now. */
 export const ENGINE_READY = true;
@@ -70,6 +70,17 @@ export const PERSONALITY_INFO: Record<Personality, { label: string; blurb: strin
   industrialist: { label: "Industrialist", blurb: "smoky works" },
   shark: { label: "Shark", blurb: "takeovers" },
 };
+
+/** The mayor perk a bot takes in `seat` (0 = the human seat) of a match with `seed`. */
+export const botPerk = (seed: number, seat: number): PerkId => bots.botPerkFor(seed, seat);
+
+/** Every mayor perk, in picker order, with its one-line effect from the shipping balance. */
+export const PERKS: readonly { id: PerkId; name: string; icon: string; effect: string }[] = PERK_IDS.map((id) => ({ ...perks[id], effect: perkEffect(id) }));
+
+export const isPerkId = (v: unknown): v is PerkId => typeof v === "string" && (PERK_IDS as readonly string[]).includes(v);
+
+/** Display data for a perk id (undefined for none). */
+export const perkInfo = (id: PerkId | undefined) => (id ? PERKS.find((p) => p.id === id) : undefined);
 
 /** Fee to rezone an owned, zoned parcel, or null when it can't be rezoned at all. */
 export const rezoneCost = (state: GameState, tile: TileIndex): number | null => engine.rezoneCost(state, tile);

@@ -246,7 +246,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     startMatch: (setup, seed) => {
       saveSetup(setup);
-      const game = createMatch(setup.seed.trim() ? resolveSeed(setup.seed) : (seed ?? resolveSeed(setup.seed)), playersFromSetup(setup), setup.mapId);
+      const matchSeed = setup.seed.trim() ? resolveSeed(setup.seed) : (seed ?? resolveSeed(setup.seed));
+      const game = createMatch(matchSeed, playersFromSetup(setup, matchSeed), setup.mapId);
       get().loadState(game);
       const record = newRecord(game, game.map.id);
       writeSave(record, game);
@@ -256,7 +257,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     startDaily: () => {
       const seed = dailySeed();
       const prev = get().setup;
-      const setup: MatchSetup = { playerName: prev.playerName, bots: ["normal", "normal", "normal"], seed: String(seed), mapId: dailyMapId(seed) };
+      const setup: MatchSetup = { playerName: prev.playerName, bots: ["normal", "normal", "normal"], seed: String(seed), mapId: dailyMapId(seed), noPerks: true };
       get().startMatch(setup);
       saveSetup(prev);
       set({ setup: prev, daily: seed });

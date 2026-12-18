@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { defaultBalance } from "@dd/content";
+import { defaultBalance, PERK_IDS, perkEffect, perks } from "@dd/content";
 import { mergeBalance, type BalanceConfig, type Zone } from "@dd/engine";
 import { ZONE_INFO, ZONES } from "../game/city";
 import { formatMoney } from "../game/format";
@@ -161,6 +161,19 @@ export function HowToPlay({ balance, onClose }: { balance?: BalanceConfig; onClo
                 Changed your mind? When you land on your own zoned parcel you can switch it to another zone for {pct(c.rezoneCostRate)} of what you have put into it. Its
                 buildings stay.
               </p>
+            </Section>
+          ) : null}
+
+          {c?.perks ? (
+            <Section title="Mayor perks" icon="🎖️">
+              <p>Pick one perk before the match. Each rival mayor brings the perk that suits their style. The Daily City is played without perks.</p>
+              <ul>
+                {PERK_IDS.map((id) => (
+                  <li key={id}>
+                    <span aria-hidden="true">{perks[id].icon}</span> <strong>{perks[id].name}:</strong> {perkEffect(id, c.perks?.[id])}
+                  </li>
+                ))}
+              </ul>
             </Section>
           ) : null}
 

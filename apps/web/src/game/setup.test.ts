@@ -10,7 +10,20 @@ describe("setup", () => {
       playerName: "Kiki",
       bots: ["hard", "easy"],
       seed: "42",
+      perk: "planner",
     });
+  });
+
+  it("keeps a valid perk, defaults junk, and gives perks to players (none for the daily)", () => {
+    expect(parseSetup({ playerName: "Kiki", bots: ["easy"], seed: "", perk: "baron" }).perk).toBe("baron");
+    expect(parseSetup({ playerName: "Kiki", bots: ["easy"], seed: "", perk: "wizard" }).perk).toBe("planner");
+    const setup = { playerName: "Kiki", bots: ["easy", "normal", "hard"] as const, seed: "5", perk: "shopkeeper" as const };
+    const players = playersFromSetup({ ...setup, bots: [...setup.bots] }, 5);
+    expect(players[0]!.perk).toBe("shopkeeper");
+    expect(new Set(players.slice(1).map((p) => p.perk)).size).toBe(3);
+    const game = createMatch(5, players);
+    expect(game.players.map((p) => p.perk)).toEqual(players.map((p) => p.perk));
+    expect(playersFromSetup({ ...setup, bots: [...setup.bots], noPerks: true }, 5).every((p) => p.perk === undefined)).toBe(true);
   });
 
   it("keeps a chosen map id and drops junk", () => {

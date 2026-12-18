@@ -31,6 +31,15 @@ const CITY: CityConfig = {
   councilGrantPerRound: 10_000,
   // Comeback: the strictly richest live player pays half of their gross city income as a leader levy.
   leaderLevyRate: 0.5,
+  // Mayor perks (one per player, picked at setup; display text in perks.ts). 4p, 2000 normal games, seeds 1..2000,
+  // bots take their personality's perk (4 seats, 4 perks, rotated): win % ±1.9 (no-perk baseline in brackets)
+  // patron 25.2 (24.2) · shopkeeper 25.0 (24.8) · baron 24.2 (24.5) · planner 25.7 (26.6). maxSteps hits 0.
+  perks: {
+    planner: { rezoneCostFactor: 0.5, happiness: 5 },
+    baron: { pollutionFactor: 0.5 },
+    shopkeeper: { incomeFactor: { commercial: 1.15 } },
+    patron: { civicDistrictExtra: 0.5 },
+  },
 };
 
 /**

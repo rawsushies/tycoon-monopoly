@@ -60,5 +60,5 @@ export function botDelayMs(level: BotLevel): number {
 }
 
 export type { Ctx } from "./policy";
-export { personalityOf, PERSONALITIES, type Personality } from "./city";
+export { botPerkFor, personalityForSeat, personalityOf, PERSONALITIES, PERSONALITY_PERK, type Personality } from "./city";
 export * as analysis from "./analysis";

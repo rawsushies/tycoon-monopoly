@@ -4,7 +4,7 @@ import type { BotLevel } from "@dd/engine";
 import { BOT_LEVELS, SEAT_NAMES, seatColor } from "../game/constants";
 import type { MapDef } from "@dd/engine";
 import { tilePlacement } from "../game/boardLayout";
-import { botPersonality, mapById, MAPS, PERSONALITY_INFO } from "../game/engineAdapter";
+import { botPerk, botPersonality, mapById, MAPS, perkInfo, PERKS, PERSONALITY_INFO } from "../game/engineAdapter";
 import { playersFromSetup, resolveSeed, type MatchSetup } from "../game/setup";
 import { useGameStore } from "../game/store";
 import { Avatar } from "./Avatar";
@@ -43,7 +43,7 @@ export function SetupScreen() {
   const seed = setup.seed.trim() ? resolveSeed(setup.seed) : randomSeed;
   const personalities = useMemo(() => {
     const ids = playersFromSetup(setup).map((p) => p.id);
-    return ids.slice(1).map((id) => PERSONALITY_INFO[botPersonality(seed, ids, id)]);
+    return ids.slice(1).map((id, i) => ({ ...PERSONALITY_INFO[botPersonality(seed, ids, id)], perk: perkInfo(botPerk(seed, i + 1)) }));
   }, [seed, setup]);
 
   const setBotCount = (count: number) => {
@@ -80,6 +80,32 @@ export function SetupScreen() {
             />
           </div>
         </div>
+
+        <fieldset className="field">
+          <legend>Your mayor perk</legend>
+          <div className="perk-picks" role="radiogroup" aria-label="Mayor perk">
+            {PERKS.map((p) => {
+              const on = setup.perk === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={on ? "perk-pick is-on" : "perk-pick"}
+                  data-testid={`perk-${p.id}`}
+                  onClick={() => setSetup({ ...setup, perk: p.id })}
+                >
+                  <span className="perk-pick__icon" aria-hidden="true">
+                    {p.icon}
+                  </span>
+                  <span className="perk-pick__name">{p.name}</span>
+                  <span className="perk-pick__text">{p.effect}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
 
         <fieldset className="field">
           <legend>City map</legend>
@@ -133,6 +159,12 @@ export function SetupScreen() {
                 {personalities[seat] && (
                   <span className="seat__style" data-testid={`bot-style-${seat + 1}`}>
                     <b>{personalities[seat].label}</b> · {personalities[seat].blurb}
+                    {personalities[seat].perk && (
+                      <span className="seat__perk" title={`${personalities[seat].perk.name}: ${personalities[seat].perk.effect}`}>
+                        {" "}
+                        · <span aria-hidden="true">{personalities[seat].perk.icon}</span> {personalities[seat].perk.name}
+                      </span>
+                    )}
                   </span>
                 )}
               </span>

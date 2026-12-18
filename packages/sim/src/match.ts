@@ -1,5 +1,5 @@
 /** Headless bot-vs-bot matches on the real engine. */
-import { chooseAction, makeRng, personalityOf } from "@dd/bots";
+import { botPerkFor, chooseAction, makeRng, personalityOf } from "@dd/bots";
 import { defaultBalance, fortuneDeck as defaultDeck, sunnyMetro } from "@dd/content";
 import type { BalanceConfig, BotLevel, FortuneCard, GameState, MapDef, PlayerSetup, Zone } from "@dd/engine";
 import { applyAction, createGame, getLegalActions, netWorth } from "@dd/engine";
@@ -17,6 +17,8 @@ export interface MatchOptions {
   maxSteps?: number;
   /** Exploit search: this seat always zones `zone` (and never rezones); otherwise a normal bot of its level. */
   forceZone?: { seat: number; zone: Zone };
+  /** City mode: bots take no mayor perk (default: each takes its personality's perk, as in the web client). */
+  noPerks?: boolean;
 }
 
 /** Rounds per stage for `incomeByStage` (early 1–9, mid 10–18, late 19+). */
@@ -54,6 +56,7 @@ export function runMatch(opts: MatchOptions): MatchResult {
     color: COLORS[i % COLORS.length]!,
     isBot: true,
     botLevel: level,
+    ...(opts.noPerks ? {} : { perk: botPerkFor(opts.seed, i) }),
   }));
   let state = createGame({
     seed: opts.seed,

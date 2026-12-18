@@ -7,7 +7,7 @@ import { playersFromSetup } from "./setup";
 
 /** Plays `steps` bot actions (every seat driven by a bot) and records them. */
 function playSome(seed: number, steps: number): { state: GameState; record: SaveRecord } {
-  const players = playersFromSetup({ playerName: "Ada", bots: ["normal", "hard", "easy"], seed: "" });
+  const players = playersFromSetup({ playerName: "Ada", bots: ["normal", "hard", "easy"], seed: "", perk: "patron" }, seed);
   let state = createMatch(seed, players);
   const record = newRecord(state, state.map.id);
   for (let i = 0; i < steps && state.phase.type !== "gameOver"; i++) {
@@ -19,6 +19,8 @@ function playSome(seed: number, steps: number): { state: GameState; record: Save
   }
   return { state, record };
 }
+
+const players = (s: GameState) => s.players.map((p) => p.perk);
 
 const parseOk = (text: string) => {
   const parsed = parseSave(text);
@@ -35,6 +37,8 @@ describe("save & resume", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.state).toEqual(state);
+    expect(result.state.players.map((p) => p.perk)).toEqual(players(state));
+    expect(result.state.players[0]!.perk).toBe("patron");
     expect(result.record.actions).toHaveLength(record.actions.length);
   });
 

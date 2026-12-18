@@ -486,6 +486,56 @@
   }
 }
 
+/* ── Mayor perk picker ─────────────────────────────────────── */
+.perk-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.perk-pick {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 3px solid var(--line, #eee6f6);
+  border-radius: 16px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.perk-pick.is-on {
+  border-color: var(--grape);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--grape) 18%, transparent);
+}
+.perk-pick:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: 2px;
+}
+.perk-pick__icon {
+  grid-row: span 2;
+  font-size: 24px;
+  line-height: 1;
+}
+.perk-pick__name {
+  font-size: 14px;
+  font-weight: 900;
+}
+.perk-pick__text {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-faint);
+}
+@media (max-width: 420px) {
+  .perk-picks {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── How to play ───────────────────────────────────────────── */
 .howto {
   position: fixed;

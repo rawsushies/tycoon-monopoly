@@ -1,5 +1,6 @@
-import type { BotLevel, PlayerSetup } from "@dd/engine";
+import type { BotLevel, PerkId, PlayerSetup } from "@dd/engine";
 import { BOT_LEVELS, SEAT_NAMES, seatColor } from "./constants";
+import { botPerk, isPerkId } from "./engineAdapter";
 
 export interface MatchSetup {
   playerName: string;
@@ -9,9 +10,13 @@ export interface MatchSetup {
   seed: string;
   /** Id of a map from `maps` in @dd/content; unknown ids fall back to the first map. */
   mapId?: string;
+  /** Your mayor perk (bots take the perk of their personality). */
+  perk?: PerkId;
+  /** No mayor perks for anyone (Daily City: the same city for everyone). */
+  noPerks?: boolean;
 }
 
-export const DEFAULT_SETUP: MatchSetup = { playerName: "You", bots: ["normal", "normal", "normal"], seed: "" };
+export const DEFAULT_SETUP: MatchSetup = { playerName: "You", bots: ["normal", "normal", "normal"], seed: "", perk: "planner" };
 const STORAGE_KEY = "dice-dynasty:setup:v1";
 
 function isBotLevel(value: unknown): value is BotLevel {
@@ -26,7 +31,7 @@ export function parseSetup(raw: unknown): MatchSetup {
     typeof obj.playerName === "string" && obj.playerName.trim() ? obj.playerName.slice(0, 16) : DEFAULT_SETUP.playerName;
   const bots = Array.isArray(obj.bots) ? obj.bots.filter(isBotLevel).slice(0, 3) : [];
   const seed = typeof obj.seed === "string" ? obj.seed.slice(0, 12) : "";
-  const out: MatchSetup = { playerName, bots: bots.length ? bots : DEFAULT_SETUP.bots, seed };
+  const out: MatchSetup = { playerName, bots: bots.length ? bots : DEFAULT_SETUP.bots, seed, perk: isPerkId(obj.perk) ? obj.perk : DEFAULT_SETUP.perk };
   if (typeof obj.mapId === "string" && obj.mapId) out.mapId = obj.mapId.slice(0, 40);
   return out;
 }
@@ -58,8 +63,11 @@ export function resolveSeed(seed: string, fallback: () => number = () => Math.fl
   return h >>> 0;
 }
 
-export function playersFromSetup(setup: MatchSetup): PlayerSetup[] {
+/** Seats for a match. With `seed`, bots take their personality's perk (unless `noPerks`). */
+export function playersFromSetup(setup: MatchSetup, seed?: number): PlayerSetup[] {
+  const perks = !setup.noPerks;
   const human: PlayerSetup = { id: "p0", name: setup.playerName.trim() || "You", color: seatColor(0), isBot: false };
+  if (perks && setup.perk) human.perk = setup.perk;
   const bots = setup.bots.map(
     (level, i): PlayerSetup => ({
       id: `p${i + 1}`,
@@ -67,6 +75,7 @@ export function playersFromSetup(setup: MatchSetup): PlayerSetup[] {
       color: seatColor(i + 1),
       isBot: true,
       botLevel: level,
+      ...(perks && seed !== undefined ? { perk: botPerk(seed, i + 1) } : {}),
     }),
   );
   return [human, ...bots];
