@@ -1,6 +1,7 @@
 import { dailyMapId, dailySeed } from "./daily";
 import { create } from "zustand";
-import type { Action, GameState } from "@dd/engine";
+import type { Action, GameState, RollBias } from "@dd/engine";
+import { biasMatches } from "@dd/engine";
 import { applyAction, createMatch } from "./engineAdapter";
 import { describeEvent, type LogEntry } from "./describe";
 import { emitBeatShown, fortuneCardStyle, fxListForEvent, type Fx, type Toast } from "./fx";
@@ -57,6 +58,13 @@ interface GameStore {
 }
 
 let uid = 1;
+/** Bias announced by the latest `luckUsed` event, awaiting its `diceRolled` beat. */
+const pendingLuck = new Map<string, string>();
+/** Whether the dice landed on the luck bias (engine rule; display only). */
+function luckHit(total: number, bias: string): boolean {
+  return biasMatches(total, bias as RollBias);
+}
+const LUCK_NAME: Record<string, string> = { odd: "Odd roll", even: "Even roll", low: "Low roll", high: "High roll" };
 /** Bumped on every new match so stale timers from an old match do nothing. */
 let generation = 0;
 let beatTimer: ReturnType<typeof setTimeout> | null = null;
@@ -116,6 +124,24 @@ export const useGameStore = create<GameStore>()((set, get) => {
         const gen = generation;
         setTimeout(() => gen === generation && get().dismissToast(toast.id), 2600);
       }
+    }
+    if (event.type === "luckUsed") pendingLuck.set(event.playerId, event.bias);
+    if (event.type === "diceRolled" && pendingLuck.has(event.playerId)) {
+      const bias = pendingLuck.get(event.playerId)!;
+      pendingLuck.delete(event.playerId);
+      const total = event.dice[0] + event.dice[1];
+      const hit = luckHit(total, bias);
+      const who = state.players.find((p) => p.id === event.playerId);
+      const subject = who?.isBot ? `${who.name}'s luck` : "Luck";
+      const toast: Toast = {
+        id: uid++,
+        title: hit ? `${subject} paid off — ${LUCK_NAME[bias] ?? bias}!` : `${subject} nudged the odds, but the dice said ${total}`,
+        text: hit ? `Steered ${bias}: rolled ${total}` : `Steered ${bias} and missed: rolled ${total}`,
+        tone: hit ? "money" : "alert",
+      };
+      patch.toasts = [...(patch.toasts ?? get().toasts), toast].slice(-3);
+      const gen = generation;
+      setTimeout(() => gen === generation && get().dismissToast(toast.id), 2600);
     }
     if (event.type === "fortuneDrawn" && get().speed !== "skip") {
       const drawer = state.players.find((p) => p.id === event.playerId);

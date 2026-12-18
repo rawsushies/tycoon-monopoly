@@ -34,3 +34,4 @@ export {
   rezoneCost,
   ZONES,
 } from "./engine";
+export { biasMatches } from "./resolve";
