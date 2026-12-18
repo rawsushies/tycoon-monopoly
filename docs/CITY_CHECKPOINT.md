@@ -7,6 +7,7 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 ## Queue (top = next)
 - [x] A engine (commit cf24194)
 - [x] B bots/sim first pass + tuning pass 2 (cf24194). Later: civic rarely chosen (2%), 4000-game runs 2/3/4p
-- [ ] C web: zone picker, zone buildings 3D, city HUD, income FX
-- [ ] D integrate, full CI set, e2e, push, PR, deploy Pages, artifact
+- [x] C web (pushed)
+- [x] D integrated, CI set green, PR #3 draft (subscribed), artifact updated v 1797558860-8670. Pages deploys on merge to main (ask/merge at end).
+- [ ] E2 (running 10:00 WIB): web agent = 3D-dominance pass (bigger skyline, phone board space, district visuals); rules agent = city fortune effects, district-gated landmark, civic appeal, 4000-game sims
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
