@@ -3,7 +3,7 @@
 **City Tycoon** — a cute, chibi-3D dice-and-city-building strategy game for the browser. Roll around the
 board, buy parcels and zone them residential, commercial, industrial or civic, grow districts into hubs and
 landmarks, earn city income every turn, charge rent, take over rivals' lots — and win by bankruptcy, district or
-street control, resorts, a 300-resident metropolis, or net worth at the round limit. Play against
+street control, resorts, growing a metropolis, or net worth at the round limit. Play against
 personality-driven bots (Mayor, Merchant, Industrialist, Shark) on two original maps.
 
 > Status: **City Tycoon (Phase C)** — single-player vs bots, save & resume. See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap and
