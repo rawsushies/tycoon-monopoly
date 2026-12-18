@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { GameState, PlayerState } from "@dd/engine";
+import type { CityStats, GameState, PlayerState } from "@dd/engine";
+import { MoodIcon, PopIcon } from "../components/ZoneIcon";
+import { cityStatsOf } from "../game/city";
 import { Avatar } from "../components/Avatar";
 import { AnimatedMoney } from "../components/AnimatedNumber";
 import { Clover } from "../components/Clover";
-import { netWorth } from "../game/engineAdapter";
+import { netWorth, perkInfo } from "../game/engineAdapter";
 import { formatDelta, formatMoney } from "../game/format";
 import { useGameStore } from "../game/store";
 import type { BoardView } from "../game/view";
@@ -21,14 +23,23 @@ let floaterId = 0;
 function useCashFloaters(cash: number): Floater[] {
   const prev = useRef(cash);
   const [floaters, setFloaters] = useState<Floater[]>([]);
+  // One timer per floater, cleared only on unmount: a new cash change must not keep the old chip alive.
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const live = timers.current;
+    return () => live.forEach(clearTimeout);
+  }, []);
   useEffect(() => {
     const delta = cash - prev.current;
     prev.current = cash;
     if (delta === 0) return;
     const floater = { id: ++floaterId, delta };
     setFloaters((f) => [...f.slice(-2), floater]);
-    const t = setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== floater.id)), 1600);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      setFloaters((f) => f.filter((x) => x.id !== floater.id));
+    }, 1600);
+    timers.current.add(t);
   }, [cash]);
   return floaters;
 }
@@ -67,10 +78,11 @@ interface CardProps {
   rank: number;
   worth: number;
   best: number;
+  city: CityStats | null;
   registerEl: (id: string, el: HTMLLIElement | null) => void;
 }
 
-function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, registerEl }: CardProps) {
+function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, city, registerEl }: CardProps) {
   const cash = view.cash[player.id] ?? player.cash;
   const floaters = useCashFloaters(cash);
   const bankrupt = view.bankrupt[player.id] ?? player.bankrupt;
@@ -82,6 +94,7 @@ function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, r
   const luckMax = Math.min(5, Math.max(game.balance.luckCharges ?? 0, luck));
   const spentSlot = useSpentSlot(luck);
   const personality = player.isBot ? personalityFor(player.name, botIndex) : null;
+  const perk = perkInfo(player.perk);
   const mood = bankrupt ? "sad" : napping ? "sleepy" : (bubble?.mood ?? (isTurn ? "cheer" : "happy"));
   const classes = ["pcard", isTurn && "is-turn", bankrupt && "is-bankrupt", rank === 1 && !bankrupt && "is-leader"].filter(Boolean).join(" ");
   const fraction = bankrupt ? 0 : worthFraction(worth, best);
@@ -108,12 +121,34 @@ function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, r
               {player.botLevel ?? "bot"}
             </span>
           )}
+          {perk && (
+            <span className="pcard__perk" title={`${perk.name}: ${perk.effect}`} aria-label={`Perk: ${perk.name}. ${perk.effect}`} data-testid={`perk-badge-${player.id}`}>
+              {perk.icon}
+            </span>
+          )}
           {isTurn && <span className="pcard__turn">Turn</span>}
         </div>
         <AnimatedMoney value={cash} className="pcard__cash" />
-        <div className="pcard__worth">
+        <div className={`pcard__worth${city ? " has-city" : ""}`}>
           Worth {formatMoney(worth)}<span className="pcard__lots"> · {owned} lots</span>
         </div>
+        {city && !bankrupt && (
+          <div
+            className="pcard__city"
+            data-testid={`city-line-${player.id}`}
+            aria-label={`${city.population} residents, happiness ${Math.round(city.happiness)}, net ${formatDelta(city.net)} per turn`}
+          >
+            <span title="Residents">
+              <PopIcon /> {city.population}
+            </span>
+            <span title="Happiness" className={city.happiness < (game.balance.city?.baseHappiness ?? 50) ? "is-low" : "is-ok"}>
+              <MoodIcon happy={city.happiness >= (game.balance.city?.baseHappiness ?? 50)} /> {Math.round(city.happiness)}
+            </span>
+            <span title="Net city income per turn" className={city.net >= 0 ? "is-up" : "is-down"}>
+              {formatDelta(city.net)}/t
+            </span>
+          </div>
+        )}
         <div className="pcard__bar" role="img" aria-label={`Net worth ${formatMoney(worth)}`}>
           <i style={{ width: `${Math.round(fraction * 100)}%` }} />
         </div>
@@ -129,8 +164,13 @@ function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, r
         {bankrupt && <span className="badge badge--bust">Bust</span>}
         {!bankrupt && napping && <span className="badge badge--nap">Zzz</span>}
       </div>
-      {floaters.map((b) => (
-        <span key={b.id} className={b.delta > 0 ? "cash-bubble is-up" : "cash-bubble is-down"} aria-hidden="true">
+      {floaters.map((b, i) => (
+        <span
+          key={b.id}
+          className={b.delta > 0 ? "cash-bubble is-up" : "cash-bubble is-down"}
+          style={{ ["--stack" as string]: floaters.length - 1 - i }}
+          aria-hidden="true"
+        >
           {formatDelta(b.delta)}
         </span>
       ))}
@@ -148,7 +188,8 @@ export function PlayerCards() {
   const view = useGameStore((s) => s.view);
   const reduced = useGameStore((s) => s.reducedMotion);
   const els = useRef(new Map<string, HTMLLIElement>());
-  const rects = useRef(new Map<string, DOMRect>());
+  const rects = useRef(new Map<string, { x: number; y: number }>());
+  const flights = useRef(new Map<string, Animation>());
   const order = useRef<string[]>([]);
 
   const ranked = useMemo(() => {
@@ -160,23 +201,33 @@ export function PlayerCards() {
       bankrupt: shown.players.find((q) => q.id === p.id)?.bankrupt ?? false,
     }));
     const ids = rankPlayers(entries, order.current);
-    return { ids, worth: new Map(entries.map((e) => [e.id, e.worth])), best: Math.max(0, ...entries.map((e) => e.worth)) };
+    const city = new Map(game.players.map((p) => [p.id, cityStatsOf(shown, p.id)]));
+    return { ids, city, worth: new Map(entries.map((e) => [e.id, e.worth])), best: Math.max(0, ...entries.map((e) => e.worth)) };
   }, [game, view]);
   if (ranked) order.current = ranked.ids;
 
   // FLIP: slide cards from their old slot to the new one when the ranking changes.
+  // Positions come from offsetTop/offsetLeft (layout only, so the turn card's scale and in-flight
+  // transforms never leak in) and any running slide is cancelled first, so fast reorders at Skip
+  // speed can never stack translations and fling a card off-screen.
   useLayoutEffect(() => {
-    const next = new Map<string, DOMRect>();
-    for (const [id, el] of els.current) next.set(id, el.getBoundingClientRect());
+    for (const a of flights.current.values()) a.cancel();
+    flights.current.clear();
+    const next = new Map<string, { x: number; y: number }>();
+    for (const [id, el] of els.current) next.set(id, { x: el.offsetLeft, y: el.offsetTop });
     if (!reduced && typeof Element !== "undefined" && "animate" in Element.prototype) {
       for (const [id, el] of els.current) {
         const a = rects.current.get(id);
         const b = next.get(id);
         if (!a || !b) continue;
-        const dx = a.left - b.left;
-        const dy = a.top - b.top;
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
         if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue;
-        el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: 480, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
+        const anim = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: 480, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" });
+        flights.current.set(id, anim);
+        anim.onfinish = () => {
+          if (flights.current.get(id) === anim) flights.current.delete(id);
+        };
       }
     }
     rects.current = next;
@@ -200,6 +251,7 @@ export function PlayerCards() {
             rank={i + 1}
             worth={ranked.worth.get(p.id) ?? 0}
             best={ranked.best}
+            city={ranked.city.get(p.id) ?? null}
             registerEl={(pid, el) => {
               if (el) els.current.set(pid, el);
               else els.current.delete(pid);

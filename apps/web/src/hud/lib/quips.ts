@@ -79,7 +79,7 @@ const SHARP: Personality = {
     lose: ["Congratulations. Audit later.", "Margins were thin."],
     luck: ["Applying a nudge.", "Odds, adjusted."],
     island: ["Scheduled downtime.", "Idle capital..."],
-    threat: ["Watch that monopoly.", "Concentration risk."],
+    threat: ["Watch that district.", "Concentration risk."],
   },
 };
 
@@ -141,12 +141,12 @@ export const DEFAULT_LIMITS: LimiterConfig = { globalGapMs: 2400, playerGapMs: 7
 export class QuipLimiter {
   private lastAny = -Infinity;
   private readonly lastByPlayer = new Map<string, number>();
-  private readonly lastByKind = new Map<QuipKind, number>();
+  private readonly lastByKind = new Map<string, number>();
 
   constructor(private readonly config: LimiterConfig = DEFAULT_LIMITS) {}
 
   /** Returns true (and records the quip) if this bubble may be shown now. */
-  allow(now: number, playerId: string, kind: QuipKind, priority: QuipPriority): boolean {
+  allow(now: number, playerId: string, kind: QuipKind | `voice:${string}`, priority: QuipPriority): boolean {
     const c = this.config;
     const sinceAny = now - this.lastAny;
     const sincePlayer = now - (this.lastByPlayer.get(playerId) ?? -Infinity);

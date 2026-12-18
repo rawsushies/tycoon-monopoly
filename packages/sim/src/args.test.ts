@@ -18,6 +18,11 @@ describe("parseCliArgs", () => {
     });
   });
 
+  it("accepts a known --map id and rejects unknown ones", () => {
+    expect(parseCliArgs(["--map", "sunny-metro"]).map).toBe("sunny-metro");
+    expect(() => parseCliArgs(["--map", "nowhere"])).toThrow(/unknown map/);
+  });
+
   it("parses every option and drops pnpm's literal --", () => {
     const o = parseCliArgs([
       "--",
@@ -59,5 +64,11 @@ describe("parseCliArgs", () => {
       /levels/,
     );
     expect(() => parseCliArgs(["--bogus"])).toThrow();
+    expect(() => parseCliArgs(["--force-zone", "farm"])).toThrow(/farm/);
+  });
+
+  it("parses --force-zone", () => {
+    expect(parseCliArgs(["--force-zone", "industrial"]).forceZone).toBe("industrial");
+    expect(parseCliArgs([]).forceZone).toBeUndefined();
   });
 });

@@ -1,0 +1,306 @@
+/*
+ * Board-first layout. The 3D city is the star: on phones the HUD shrinks to a single row of
+ * player chips, a one-line city bar and a compact action panel; warnings and the next-tiles
+ * strip fold into small pills that float over the board instead of taking rows.
+ */
+
+.upnext-toggle,
+.tip-toggle,
+.threat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--shadow-sm);
+  font: inherit;
+  font-weight: 900;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .hud__top,
+  .hud__bottom {
+    position: relative;
+  }
+  .hud__top {
+    gap: 6px;
+  }
+
+  /* ── Player chips: one row of four ── */
+  .pcards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .pcard {
+    gap: 4px;
+    padding: 3px 5px 3px 3px;
+    border-width: 2px;
+    border-radius: 14px;
+    min-height: 0;
+  }
+  .pcard .avatar {
+    --size: 26px !important;
+  }
+  .pcard__face {
+    margin-bottom: 0;
+  }
+  .pcard .rank {
+    transform: scale(0.7);
+    transform-origin: left bottom;
+  }
+  .pcard__name {
+    gap: 3px;
+    font-size: 10px;
+    line-height: 1.1;
+  }
+  .pcard__nametext {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pcard__cash {
+    font-size: 14px;
+  }
+  .pcard__lvl,
+  .pcard__turn,
+  .pcard__worth,
+  .pcard__city,
+  .pcard__bar,
+  .pcard__luck {
+    display: none;
+  }
+  .pcard__badges {
+    top: -7px;
+    right: 2px;
+  }
+  .pcard__badges .badge {
+    padding: 1px 5px;
+    font-size: 9px;
+  }
+  .pcard .speech,
+  .pcard:nth-child(even) .speech {
+    top: calc(100% + 6px);
+    bottom: auto;
+    left: 0;
+    right: auto;
+    width: max-content;
+    max-width: 62vw;
+    z-index: 3;
+  }
+  .pcard:nth-child(n + 3) .speech {
+    left: auto;
+    right: 0;
+  }
+  .pcard .speech::before,
+  .pcard:nth-child(even) .speech::before {
+    top: -5px;
+    left: 14px;
+    right: auto;
+    margin-top: 0;
+  }
+  .pcard:nth-child(n + 3) .speech::before {
+    left: auto;
+    right: 14px;
+  }
+
+  /* ── City bar: single compact line ── */
+  .city-panel {
+    padding: 3px 10px 4px;
+  }
+  .city-panel__head {
+    min-height: 0;
+  }
+
+  /* ── Warnings: a badge over the board's top-right corner ── */
+  .threats--badge,
+  .threats--open {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 2;
+  }
+  .threats--open {
+    left: 0;
+    align-items: flex-end;
+  }
+  .threat-badge {
+    min-height: 32px;
+    padding: 3px 10px 3px 4px;
+    font-size: 13px;
+    box-shadow: 0 0 0 2px var(--gold), var(--shadow-sm);
+  }
+  .threat-badge.is-mine {
+    box-shadow: 0 0 0 2px var(--pink), var(--shadow-sm);
+  }
+
+  /* ── Next tiles: a pill above the action panel; opens as a sheet over the board ── */
+  .upnext-toggle {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    min-height: 30px;
+    padding: 4px 12px;
+    font-size: 12px;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 45%, transparent), var(--shadow-sm);
+  }
+  .upnext--sheet {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    width: auto;
+    z-index: 2;
+  }
+  .upnext__close {
+    min-width: 32px;
+    min-height: 26px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ink-wash, #f3eefc);
+    font: inherit;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  /* Tips fold into a pill on the right, opposite the next-tiles pill; opened, the card floats above both pills. */
+  .tip-toggle {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    right: 0;
+    max-width: 58%;
+    min-height: 30px;
+    padding: 4px 12px 4px 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 0 0 2px #cdb6ff, var(--shadow-sm);
+    animation: pop-in 320ms var(--ease-bounce) both;
+  }
+  .tip-toggle__step {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--grape);
+    color: #fff;
+    font-size: 11px;
+  }
+  .tip--sheet {
+    position: absolute;
+    bottom: calc(100% + 42px);
+    left: 0;
+    right: 0;
+    width: auto;
+    z-index: 3;
+  }
+  .tip__close {
+    margin-left: auto;
+    min-width: 32px;
+    min-height: 26px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ink-wash, #f3eefc);
+    font: inherit;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  /* ── Action panel: compact ── */
+  .action-panel {
+    gap: 6px;
+    padding: 8px 10px 10px;
+    border-radius: 20px;
+  }
+  .action-panel__title {
+    font-size: 14px;
+  }
+  .hud__bottom .luck {
+    padding: 4px 6px;
+  }
+  .hud__bottom .luck__chip {
+    min-height: 32px;
+    padding: 2px 8px;
+    font-size: 13px;
+  }
+  .hud__bottom .btn--big {
+    min-height: 48px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 20px;
+  }
+  .hud__bottom .ticker,
+  .hud__top .ticker {
+    padding: 3px 10px;
+    font-size: 12px;
+  }
+}
+
+/* Wide landscape: keep the left column narrow enough not to cover the board's near corner. */
+@media (min-width: 1100px) and (min-aspect-ratio: 5/4) {
+  .threats {
+    max-width: 300px;
+  }
+  .threat__text {
+    white-space: normal;
+  }
+}
+
+.threat-badge {
+  pointer-events: auto;
+}
+.threat-badge .threat__icon {
+  background: var(--gold-deep);
+}
+.threat-badge.is-mine .threat__icon {
+  background: var(--pink);
+}
+
+/*
+ * Phone on its side (short landscape): two columns over the board. Top bar, player chips and
+ * the city bar stay on the left; the action panel (with its pills) docks bottom-right and
+ * scrolls inside itself if a tall panel (zone picker) would not fit.
+ */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud {
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+  .hud__top {
+    width: min(480px, 56%);
+    gap: 5px;
+  }
+  .hud__bottom {
+    position: absolute;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: min(380px, 42%);
+    max-height: calc(100% - 52px);
+    align-items: stretch;
+  }
+  .hud__bottom .action-panel {
+    width: 100%;
+    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 10px 8px;
+    gap: 5px;
+  }
+  .hud__bottom .btn--big {
+    min-height: 44px;
+    font-size: 18px;
+  }
+  .zone-picker {
+    margin-bottom: 4px;
+  }
+  .zone-card {
+    padding: 4px 2px;
+  }
+  .zone-picker__hint {
+    display: none;
+  }
+  .ticker {
+    max-width: 100%;
+  }
+}

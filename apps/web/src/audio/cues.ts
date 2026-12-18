@@ -1,4 +1,4 @@
-import type { GameEvent } from "@dd/engine";
+import type { GameEvent, Zone } from "@dd/engine";
 import type { Beat, Speed } from "../game/view";
 
 /** Pure, Web-Audio-free description of "what sound to play". */
@@ -17,7 +17,19 @@ export type CueName =
   | "luck"
   | "bankrupt"
   | "victory"
-  | "release";
+  | "release"
+  // City Tycoon
+  | "zone"
+  | "rezone"
+  | "cityIncome"
+  | "grant"
+  | "smog"
+  | "festival"
+  | "boom"
+  | "district"
+  | "hub"
+  | "metroNear"
+  | "metroWin";
 
 export interface Cue {
   name: CueName;
@@ -28,6 +40,8 @@ export interface Cue {
   /** Index of this hop along the current walk (0-based). */
   step?: number;
   doubles?: boolean;
+  /** Zone for `zone` / `rezone` (each zone has its own motif). */
+  zone?: Zone;
 }
 
 /** Pentatonic offsets (semitones) so a walk climbs like a little xylophone run. */
@@ -59,13 +73,26 @@ export function cuesForEvent(e: GameEvent): Cue[] {
       return [{ name: "buy" }];
     case "built":
       return [{ name: "build", level: e.level }];
+    case "zoned":
+      return [{ name: "zone", zone: e.zone }];
+    case "rezoned":
+      return [{ name: "rezone", zone: e.to }];
     case "tollPaid":
     case "taxPaid":
       return [{ name: "coinPay", amount: e.amount }];
     case "takenOver":
       return [{ name: "takeover" }];
     case "fortuneDrawn":
-      return [{ name: "fortune" }];
+      switch (e.card.effect.type) {
+        case "smogFine":
+          return [{ name: "fortune" }, { name: "smog" }];
+        case "festival":
+          return [{ name: "fortune" }, { name: "festival" }];
+        case "cityBoom":
+          return [{ name: "fortune" }, { name: "boom" }];
+        default:
+          return [{ name: "fortune" }];
+      }
     case "cashChanged":
       if (e.delta === 0) return [];
       return [{ name: e.delta > 0 ? "coinGain" : "coinPay", amount: e.delta }];
@@ -77,10 +104,16 @@ export function cuesForEvent(e: GameEvent): Cue[] {
       return [{ name: "gala" }];
     case "luckUsed":
       return [{ name: "luck" }];
+    case "cityIncome": {
+      const out: Cue[] = [];
+      if (e.parcels.length > 0 && e.net !== 0) out.push({ name: e.net > 0 ? "cityIncome" : "coinPay", amount: e.net });
+      if ((e.grant ?? 0) > 0) out.push({ name: "grant", amount: e.grant });
+      return out;
+    }
     case "playerBankrupt":
       return [{ name: "bankrupt" }];
     case "gameOver":
-      return [{ name: "victory" }];
+      return [{ name: e.reason === "metropolis" ? "metroWin" : "victory" }];
     default:
       return [];
   }
@@ -119,6 +152,12 @@ export function isBigMoment(cue: Cue): boolean {
     case "gala":
     case "fortune":
     case "snore":
+    case "metroWin":
+    case "metroNear":
+    case "hub":
+    case "district":
+    case "smog":
+    case "festival":
       return true;
     case "build":
       return (cue.level ?? 0) >= 4;
@@ -153,4 +192,42 @@ export function intensityForRound(round: number, turnLimit: number): number {
   const limit = turnLimit > 0 ? turnLimit : 20;
   const x = (round / limit - 0.3) / 0.6;
   return Math.min(1, Math.max(0, x));
+}
+
+/** Notes in the city-income chime (1..5): grows with the amount on a log scale. */
+export function chimeNotes(amount: number): number {
+  const a = Math.max(1, Math.abs(amount));
+  return Math.min(5, Math.max(1, Math.round(Math.log10(a) - 3)));
+}
+
+/** City income chimes at most this often; extra ones in a burst are dropped (bots, skip speed). */
+export const INCOME_CHIME_GAP_MS = 900;
+
+/** Rate limiter for frequent cues. Returns true if the cue may play now (and records it). */
+export function makeGate(gapMs: number): (nowMs: number) => boolean {
+  let last = -Infinity;
+  return (now) => {
+    if (now - last < gapMs) return false;
+    last = now;
+    return true;
+  };
+}
+
+/** Metropolis milestones (share of the target) that get an approach sting, once each per match. */
+export const METRO_MILESTONES = [0.75, 0.9] as const;
+
+/** Milestones crossed between two progress values (0..1), ascending. */
+export function crossedMilestones(prev: number, cur: number): number[] {
+  return METRO_MILESTONES.filter((m) => prev < m && cur >= m);
+}
+
+/** District completions: keys (`id:owner` and `id:owner:hub`) present now but not before. */
+export function newDistrictCues(prev: ReadonlySet<string>, cur: ReadonlySet<string>): Cue[] {
+  const out: Cue[] = [];
+  for (const k of cur) {
+    if (prev.has(k)) continue;
+    out.push({ name: k.split(":").length > 2 ? "hub" : "district" });
+  }
+  // A new hub also adds its plain district key: play only the bigger sting.
+  return out.some((c) => c.name === "hub") ? out.filter((c) => c.name === "hub").slice(0, 1) : out.slice(0, 1);
 }

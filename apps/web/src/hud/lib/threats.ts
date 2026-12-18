@@ -36,7 +36,7 @@ export function detectThreats(s: GameState): Threat[] {
       if (prop && (prop.owner === p.id || !canBeTakenOver(s, tile))) continue;
       const after: GameState = { ...s, properties: { ...s.properties, [tile]: { owner: p.id, level: 0, value: 0 } } };
       const reason = monopolyOf(after, p.id);
-      if (!reason || reason === "bankruptcy" || reason === "turnLimit") continue;
+      if (!reason || reason === "bankruptcy" || reason === "turnLimit" || reason === "metropolis") continue;
       if (out.some((t) => t.playerId === p.id && t.reason === reason)) continue;
       out.push({ playerId: p.id, reason, missingTile: tile, noun: NOUN[reason], key: `${p.id}:${reason}:${tile}` });
     }

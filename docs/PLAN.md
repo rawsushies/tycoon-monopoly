@@ -150,6 +150,14 @@ Each phase ends with something playable and deployed.
 - [ ] Balance tuning via sim (target: median match 8–12 min; no win condition < 10% or > 50%)
 - **Exit:** a game that feels good to play; playtest with 5+ people.
 
+### Phase C: City Tycoon (2026-12-18) — done
+- [x] Zoning (R/C/I/civic), per-turn city income & upkeep, population/demand/happiness/pollution, adjacency
+- [x] Districts → hub/landmark gating, rezoning, city fortune events, metropolis win, council-grant comeback
+- [x] Bot personalities with simulated zone choice; hard > normal > easy; exploit sims (`--force-zone`)
+- [x] 3D city: zoned skyline, district banners, growing Metro centre, traffic, construction FX, day cycle
+- [x] HUD: zone picker + advisor, city panel, income FX, map select (Sunny Metro, Harbor Bay), save & resume
+- Open: 4p round-10-leader wins 69.7% (target ≤ 65%); see `packages/content/src/balance.ts` header.
+
 ### Phase 3: Content (≈2 weeks)
 - [ ] Character system: 12 launch characters, skills wired into the engine through hooks
 - [ ] 2 more maps, each with a unique tile type

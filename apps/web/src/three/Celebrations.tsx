@@ -9,6 +9,7 @@ import { burst } from "./Particles";
 import { PALETTE } from "./palette";
 import { addTrauma, cameraFx, nowS, react, tokenRegistry, useQuality } from "./quality";
 import { TILE_TOP } from "./Tile";
+import { CONSTRUCT_S, constructionMarks } from "./Scaffold";
 
 interface Beam {
   id: number;
@@ -86,6 +87,26 @@ function Fireworks({ colors }: { colors: string[] }) {
   return null;
 }
 
+/** Juice scheduled for later (seconds on the performance clock), e.g. after construction. */
+const queued: { at: number; run: () => void }[] = [];
+function later(delayS: number, run: () => void) {
+  queued.push({ at: nowS() + delayS, run });
+}
+function LaterRunner() {
+  useFrame(() => {
+    if (queued.length === 0) return;
+    const t = nowS();
+    for (let i = queued.length - 1; i >= 0; i--) {
+      const q = queued[i];
+      if (q && q.at <= t) {
+        queued.splice(i, 1);
+        q.run();
+      }
+    }
+  });
+  return null;
+}
+
 const _a = new Vector3();
 const _b = new Vector3();
 
@@ -118,6 +139,10 @@ export function Celebrations({ positionOf }: { positionOf: (tile: number) => [nu
       return out.set(x, y, z);
     };
 
+    const isHuman = (id: string) => useGameStore.getState().game?.players.find((p) => p.id === id)?.isBot === false;
+    const focusOn = (x: number, z: number) => {
+      cameraFx.focus = { x, z, until: nowS() + 1.4, zoom: 0.74 };
+    };
     const handle = (e: GameEvent, view: BoardView) => {
       const { speed, game } = useGameStore.getState();
       if (speed === "skip" || !game) return;
@@ -134,17 +159,45 @@ export function Celebrations({ positionOf }: { positionOf: (tile: number) => [nu
         }
         case "built": {
           tilePos(e.tile, _a);
+          const { x, y, z } = _a;
+          // The lot shows scaffolding first (Building), so the cheer lands when it pops.
+          const wait = calm ? 0 : CONSTRUCT_S;
+          if (!calm) constructionMarks.set(e.tile, nowS());
+          burst.smoke(x, TILE_TOP + 0.05, z, n(6), "#efe3d0");
           if (e.level >= 4) {
-            react(e.playerId, "bigCheer");
-            burst.confetti(_a.x, _a.y + 0.6, _a.z, n(120), undefined, 1.3);
-            burst.sparkle(_a.x, _a.y, _a.z, n(30));
-            if (fx) setBeams((b) => [...b.filter((x) => nowS() - x.born < BEAM_S), { id: beamId++, x: _a.x, z: _a.z, color: "#ffe27a", born: nowS() }]);
-            addTrauma(0.35);
-            if (!calm) cameraFx.focus = { x: _a.x, z: _a.z, until: nowS() + 1.5, zoom: 0.78 };
+            const color = colorOf(e.playerId);
+            if (!calm) cameraFx.focus = { x, z, until: nowS() + 1.5 + wait, zoom: 0.78 };
+            later(wait, () => {
+              react(e.playerId, "bigCheer");
+              burst.confetti(x, y + 0.6, z, n(120), undefined, 1.3);
+              burst.sparkle(x, y, z, n(30));
+              if (fx) setBeams((b) => [...b.filter((q) => nowS() - q.born < BEAM_S), { id: beamId++, x, z, color: "#ffe27a", born: nowS() }]);
+              addTrauma(0.35);
+            });
+            // Landmark fireworks over the parcel (not with reduced motion).
+            if (fx && !calm) {
+              const shells = [color, PALETTE.gold, "#ffffff", color, PALETTE.pink];
+              shells.forEach((c, i) => later(wait + 0.25 + i * 0.32, () => burst.firework(x + (Math.random() - 0.5) * 0.9, y + 1.9 + Math.random() * 0.7, z + (Math.random() - 0.5) * 0.9, c, 30)));
+            }
           } else {
-            react(e.playerId, "cheer");
-            burst.confetti(_a.x, _a.y, _a.z, n(30 + e.level * 10), [colorOf(e.playerId), "#ffffff", PALETTE.gold, PALETTE.pink], 0.9);
+            later(wait, () => {
+              react(e.playerId, "cheer");
+              burst.confetti(x, y, z, n(30 + e.level * 10), [colorOf(e.playerId), "#ffffff", PALETTE.gold, PALETTE.pink], 0.9);
+            });
+            if (!calm && isHuman(e.playerId)) focusOn(x, z);
           }
+          break;
+        }
+        case "rezoned": {
+          tilePos(e.tile, _a);
+          burst.confetti(_a.x, _a.y, _a.z, n(18), ["#c9bfb4", "#ffffff", colorOf(e.playerId)], 0.6);
+          if (!calm && isHuman(e.playerId)) focusOn(_a.x, _a.z);
+          break;
+        }
+        case "zoned": {
+          // The human's own zoning: a brief look at the new parcel, then back.
+          tilePos(e.tile, _a);
+          if (!calm && isHuman(e.playerId)) focusOn(_a.x, _a.z);
           break;
         }
         case "tollPaid": {
@@ -219,6 +272,7 @@ export function Celebrations({ positionOf }: { positionOf: (tile: number) => [nu
       ))}
       {over && tier > 0 && !reduced && <Fireworks colors={colors.split(",")} />}
       <BeamJanitor beams={beams} setBeams={setBeams} />
+      <LaterRunner />
     </group>
   );
 }

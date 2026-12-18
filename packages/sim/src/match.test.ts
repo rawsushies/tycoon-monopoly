@@ -38,6 +38,16 @@ describe.skipIf(!engineReady())("runMatch on the real engine", () => {
     }
   }, 60_000);
 
+  it("a forced-zone seat only zones that zone; stats report its wins and staged income", () => {
+    const r = runMatch({ seed: 3, players: 3, forceZone: { seat: 1, zone: "civic" } });
+    expect(r.forcedSeat).toBe(1);
+    expect(r.city?.incomeByStage).toHaveLength(3);
+    const b = runBatch({ games: 6, players: 3, forceZone: "industrial" });
+    expect(b.forcedWins?.n).toBe(6);
+    expect(b.results.map((x) => x.forcedSeat)).toEqual([0, 1, 2, 0, 1, 2]);
+    expect(b.city?.incomeByStage).toHaveLength(3);
+  });
+
   it("is deterministic per seed", () => {
     const a = runMatch({ seed: 99, players: 4, levels: ["easy", "normal", "hard", "normal"] });
     const b = runMatch({ seed: 99, players: 4, levels: ["easy", "normal", "hard", "normal"] });

@@ -20,6 +20,7 @@ export const REASONS: MatchEndReason[] = [
   "groupMonopoly",
   "lineMonopoly",
   "resortMonopoly",
+  "metropolis",
   "maxSteps",
 ];
 
@@ -72,6 +73,26 @@ export function formatReport(
     ),
   );
   out.push(`seat spread: ${stats.seatSpread} pp`);
+  if (stats.forcedWins) out.push("", `forced-zone seat wins: ${fmtRate(stats.forcedWins)}`);
+  if (stats.city) {
+    const c = stats.city;
+    out.push("");
+    out.push(
+      table(
+        ["city metric", "value"],
+        [
+          ["metropolis wins", fmtRate(c.metropolis)],
+          ["final population avg (all seats)", c.avgPopulation],
+          ["final population avg (winner)", c.avgWinnerPopulation],
+          ["income per turn (avg net)", c.avgIncomePerTurn],
+          ["rezones per game", c.rezonesPerGame],
+          ["income per turn early/mid/late", (c.incomeByStage ?? []).join(" / ")],
+          ...(Object.entries(c.zoneMix) as [string, number][]).map(([z, v]) => [`zone mix: ${z}`, `${v}%`]),
+          ...Object.entries(c.personalityWins ?? {}).map(([k, v]) => [`personality wins: ${k}`, fmtRate(v)]),
+        ],
+      ),
+    );
+  }
   if (stats.levels.length > 1) {
     out.push("");
     out.push(

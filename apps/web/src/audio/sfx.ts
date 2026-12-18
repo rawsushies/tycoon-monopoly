@@ -1,5 +1,6 @@
 import type { Cue } from "./cues";
-import { coinCount, hopPitch } from "./cues";
+import { chimeNotes, coinCount, hopPitch } from "./cues";
+import type { Zone } from "@dd/engine";
 import { jitter, midiToHz, noise, tone } from "./synth";
 
 /** Each sound is short, bright and slightly randomised so repeats don't fatigue. */
@@ -66,8 +67,10 @@ function build(c: Cue, d: number): void {
     const m = scale[i] ?? 60;
     tone({ freq: midiToHz(m + 7) * j(0.005), dur: 0.16 + (i === notes - 1 ? 0.25 : 0), type: "triangle", gain: 0.13, delay: d + i * 0.07 });
   }
-  // thunk of placement
+  // thunk of placement + a dusty "pop" as the scaffold comes off
   tone({ freq: 160, to: 70, dur: 0.12, type: "sine", gain: 0.2, delay: d });
+  noise({ dur: 0.08, gain: 0.09, filter: "lowpass", freq: 900, freqTo: 250, delay: d });
+  tone({ freq: 420, to: 900, dur: 0.06, type: "sine", gain: 0.1, delay: d + notes * 0.07 + 0.05 });
   if (level >= 4) {
     // landmark: sparkly chord + shimmer
     [72, 76, 79, 84, 88].forEach((m, i) => tone({ freq: midiToHz(m + 12), dur: 0.7, type: "sine", gain: 0.06, delay: d + notes * 0.07 + i * 0.03 }));
@@ -155,6 +158,90 @@ function release(_c: Cue, d: number): void {
   [72, 76, 79].forEach((m, i) => tone({ freq: midiToHz(m + 12), dur: 0.14, type: "triangle", gain: 0.1, delay: d + i * 0.06 }));
 }
 
+// ── City Tycoon cues ──
+
+/** Each zone has its own little motif (instrument + interval) so zoning is recognisable by ear. */
+const ZONE_MOTIF: Record<Zone, { notes: number[]; type: OscillatorType }> = {
+  residential: { notes: [67, 71, 74], type: "sine" }, // soft major arpeggio: home
+  commercial: { notes: [72, 76, 79, 84], type: "triangle" }, // bright shop bell
+  industrial: { notes: [48, 55], type: "square" }, // low clank
+  civic: { notes: [65, 69, 72, 77], type: "triangle" }, // stately fourths
+};
+
+function zone(c: Cue, d: number): void {
+  const m = ZONE_MOTIF[c.zone ?? "residential"];
+  m.notes.forEach((n, i) => tone({ freq: midiToHz(n) * j(0.004), dur: 0.14, type: m.type, gain: m.type === "square" ? 0.05 : 0.12, delay: d + i * 0.06 }));
+  if (c.zone === "industrial") noise({ dur: 0.06, gain: 0.08, filter: "bandpass", freq: 1800, q: 3, delay: d + 0.06 });
+  // stamp of the zoning permit
+  noise({ dur: 0.04, gain: 0.06, filter: "lowpass", freq: 700, delay: d });
+}
+
+function rezone(c: Cue, d: number): void {
+  // a quick downward sweep (old zone out) then the new zone's motif
+  tone({ freq: 900, to: 400, dur: 0.12, type: "triangle", gain: 0.08, delay: d });
+  zone(c, d + 0.12);
+}
+
+function cityIncome(c: Cue, d: number): void {
+  const n = chimeNotes(c.amount ?? 0);
+  const scale = [76, 79, 83, 84, 88];
+  for (let i = 0; i < n; i++) {
+    const m = scale[i] ?? 84;
+    tone({ freq: midiToHz(m) * j(0.004), dur: 0.22, type: "sine", gain: 0.09, delay: d + i * 0.05 });
+    tone({ freq: midiToHz(m + 12), dur: 0.12, type: "triangle", gain: 0.025, delay: d + i * 0.05 });
+  }
+}
+
+function grant(_c: Cue, d: number): void {
+  // official two-note "ding-dong" then a cheerful coin
+  tone({ freq: midiToHz(76), dur: 0.35, type: "sine", gain: 0.12, delay: d });
+  tone({ freq: midiToHz(72), dur: 0.5, type: "sine", gain: 0.12, delay: d + 0.22 });
+  coinPing(2093, d + 0.55, 0.1);
+}
+
+function smog(_c: Cue, d: number): void {
+  // wheezy cough of a smokestack + a low sour buzz
+  noise({ dur: 0.5, gain: 0.1, filter: "lowpass", freq: 600, freqTo: 180, attack: 0.08, delay: d + 0.3 });
+  tone({ freq: midiToHz(46), dur: 0.45, type: "sawtooth", gain: 0.05, delay: d + 0.35 });
+  tone({ freq: midiToHz(47), dur: 0.45, type: "sawtooth", gain: 0.04, delay: d + 0.35 });
+}
+
+function festival(_c: Cue, d: number): void {
+  // party horn + confetti sparkle
+  tone({ freq: 520, to: 780, dur: 0.18, type: "sawtooth", gain: 0.05, delay: d + 0.3 });
+  [72, 76, 79, 76, 84].forEach((m, i) => tone({ freq: midiToHz(m), dur: 0.12, type: "triangle", gain: 0.1, delay: d + 0.45 + i * 0.08 }));
+  for (let i = 0; i < 6; i++) tone({ freq: 2400 * j(0.15), dur: 0.06, type: "sine", gain: 0.03, delay: d + 0.5 + i * 0.07 });
+}
+
+function boom(_c: Cue, d: number): void {
+  tone({ freq: 200, to: 900, dur: 0.35, type: "triangle", gain: 0.08, delay: d + 0.3 });
+  cityIncome({ name: "cityIncome", amount: 1e7 }, d + 0.6);
+}
+
+function district(_c: Cue, d: number): void {
+  [60, 67, 72, 76].forEach((m, i) => tone({ freq: midiToHz(m + 12), dur: 0.3, type: "triangle", gain: 0.11, delay: d + i * 0.09 }));
+  tone({ freq: midiToHz(48), dur: 0.6, type: "sine", gain: 0.12, delay: d + 0.27 });
+}
+
+function hub(_c: Cue, d: number): void {
+  district({ name: "district" }, d);
+  [79, 84, 88].forEach((m, i) => tone({ freq: midiToHz(m + 12), dur: 0.4, type: "sine", gain: 0.07, delay: d + 0.45 + i * 0.07 }));
+  noise({ dur: 0.3, gain: 0.03, filter: "highpass", freq: 6000, delay: d + 0.45 });
+}
+
+function metroNear(_c: Cue, d: number): void {
+  // rising tension: a swelling fifth and a ticking clock
+  tone({ freq: midiToHz(55), to: midiToHz(62), dur: 0.9, type: "sawtooth", gain: 0.04, attack: 0.4, delay: d });
+  tone({ freq: midiToHz(62), to: midiToHz(67), dur: 0.9, type: "triangle", gain: 0.07, attack: 0.4, delay: d });
+  for (let i = 0; i < 4; i++) tone({ freq: 1800, dur: 0.03, type: "square", gain: 0.03, delay: d + 0.2 + i * 0.2 });
+}
+
+function metroWin(c: Cue, d: number): void {
+  // skyline arpeggio up into the regular victory fanfare
+  [48, 55, 60, 64, 67, 72].forEach((m, i) => tone({ freq: midiToHz(m), dur: 0.25, type: "triangle", gain: 0.09, delay: d + i * 0.06 }));
+  victory(c, d + 0.4);
+}
+
 const VOICES: Record<Cue["name"], (c: Cue, delay: number) => void> = {
   dice,
   hop,
@@ -171,6 +258,17 @@ const VOICES: Record<Cue["name"], (c: Cue, delay: number) => void> = {
   bankrupt,
   victory,
   release,
+  zone,
+  rezone,
+  cityIncome,
+  grant,
+  smog,
+  festival,
+  boom,
+  district,
+  hub,
+  metroNear,
+  metroWin,
 };
 
 /** Play a game cue after `delay` seconds. Safe no-op if audio isn't unlocked. */

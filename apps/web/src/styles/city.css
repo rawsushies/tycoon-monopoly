@@ -1,0 +1,563 @@
+/* ───────── City Tycoon: zone picker, city panel, chips ───────── */
+
+.zone-icon {
+  flex: none;
+  vertical-align: -2px;
+}
+.stat-icon {
+  flex: none;
+  vertical-align: -1px;
+}
+
+/* Zone chips: colour + glyph + label (never colour alone). */
+.zone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 5px;
+  margin-left: 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  vertical-align: 1px;
+  background: #f4f1fa;
+}
+.zone-chip--residential {
+  background: #e2f8ea;
+  color: #1f6b40;
+}
+.zone-chip--commercial {
+  background: var(--sky-soft);
+  color: #155b96;
+}
+.zone-chip--industrial {
+  background: var(--gold-soft);
+  color: #8a5300;
+}
+.zone-chip--civic {
+  background: var(--grape-soft);
+  color: #5b3a9c;
+}
+
+/* Zone picker */
+.zone-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 2px 0 10px;
+}
+.zone-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 4px 7px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: #fbf8ff;
+  box-shadow: 0 3px 0 #e6dcf6;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-bounce), border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+.zone-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.zone-card.is-on {
+  border-color: var(--zc);
+  background: color-mix(in srgb, var(--zc) 14%, #fff);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--zc) 55%, #fff);
+}
+.zone-card.is-on::after {
+  content: "✓";
+  position: absolute;
+  top: -7px;
+  left: -5px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--zc);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+}
+.zone-card:disabled {
+  filter: grayscale(1) opacity(0.5);
+  cursor: not-allowed;
+}
+.zone-card__name {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--zi);
+}
+.zone-card__effect {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.zone-card__fc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 5px;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.zone-card__fc .is-up {
+  color: var(--mint-deep);
+}
+.zone-card__fc .is-down {
+  color: var(--pink-deep);
+}
+.zone-card__pop {
+  color: var(--ink-soft);
+}
+.zone-card__tag {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #6b4a00;
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.zone-picker__hint {
+  display: none;
+  margin: -4px 0 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.build-opt__income {
+  color: var(--mint-deep);
+  font-weight: 900;
+}
+
+/* Player card: compact city line */
+.pcard__city {
+  display: flex;
+  gap: 8px;
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pcard__city span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.pcard__city .is-ok {
+  color: var(--mint-deep);
+}
+.pcard__city .is-low {
+  color: #d9822b;
+}
+.pcard__city .is-up {
+  color: var(--mint-deep);
+}
+.pcard__city .is-down {
+  color: var(--danger);
+}
+
+/* City panel */
+.city-panel {
+  width: min(100%, 300px);
+  padding: 6px 10px 8px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--shadow-sm);
+}
+.city-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.city-panel__title {
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--grape);
+}
+.city-panel__pop {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 900;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.city-panel__target {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+.city-panel__net {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 900;
+}
+.city-panel__net.is-up,
+.city-stats .is-up {
+  color: var(--mint-deep);
+}
+.city-panel__net.is-down,
+.city-stats .is-down {
+  color: var(--danger);
+}
+.city-panel__chev {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+.city-panel__bar {
+  position: relative;
+  height: 14px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: #efe9f8;
+  overflow: hidden;
+}
+.city-panel__bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6fdc9c, #3fa9ff);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+.city-panel__bar span {
+  position: relative;
+  display: block;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.city-panel__body {
+  margin-top: 6px;
+}
+.city-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+}
+.city-stats div {
+  min-width: 0;
+}
+.city-stats dt {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+.city-stats dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.city-stats dd {
+  flex-wrap: wrap;
+}
+.city-stats dd small {
+  flex-basis: 100%;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--ink-faint);
+}
+.city-panel__demand,
+.city-panel__districts {
+  margin: 4px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.city-zones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.city-zones .zone-chip {
+  margin-left: 0;
+}
+.city-panel__districts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.district-chip {
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 2px solid var(--dc);
+  background: color-mix(in srgb, var(--dc) 20%, #fff);
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+/* Inspector: neighbour effects */
+.inspector__blurb--zone {
+  margin-top: 8px;
+}
+.inspector__notes {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 800;
+}
+.inspector__notes li {
+  margin-top: 2px;
+}
+.inspector__notes .is-good {
+  color: var(--mint-deep);
+}
+.inspector__notes .is-bad {
+  color: var(--danger);
+}
+
+/* Money toasts (city income): compact, out of the board's way. */
+.toast--money,
+.toast--alert {
+  padding: 8px 14px;
+  box-shadow: 0 0 0 3px #9fe7c2, var(--shadow-sm);
+  background: linear-gradient(180deg, #fff, #effbf4);
+}
+.toast--alert {
+  box-shadow: 0 0 0 3px #ffb3b3, var(--shadow-sm);
+  background: linear-gradient(180deg, #fff, #fff1f1);
+}
+.toast--money .toast__kicker,
+.toast--alert .toast__kicker {
+  color: var(--mint-deep);
+}
+.toast--money .toast__title,
+.toast--alert .toast__title {
+  font-size: 16px;
+}
+.toast--money .toast__text,
+.toast--alert .toast__text {
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-card,
+  .city-panel__bar i {
+    transition: none;
+  }
+}
+
+/* Phones: compact picker, city line replaces the worth line, collapsed city panel. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .zone-picker {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .zone-card {
+    padding: 6px 2px 5px;
+  }
+  .zone-card__effect {
+    display: none;
+  }
+  .zone-card__name {
+    font-size: 11px;
+  }
+  .zone-card__fc {
+    font-size: 9.5px;
+    flex-direction: column;
+    align-items: center;
+  }
+  .zone-picker__hint {
+    display: block;
+  }
+  .build-options {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .action-panel .build-opt {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "name cost" "toll toll";
+    column-gap: 6px;
+    padding: 6px 10px;
+    text-align: left;
+  }
+  .action-panel .build-opt__name {
+    grid-area: name;
+    font-size: 13px;
+  }
+  .action-panel .build-opt__cost {
+    grid-area: cost;
+    font-size: 15px;
+  }
+  .action-panel .build-opt__toll {
+    grid-area: toll;
+    font-size: 10px;
+  }
+  .city-panel__bar {
+    height: 6px;
+    margin-top: 4px;
+  }
+  .city-panel__bar span {
+    display: none;
+  }
+  .pcard__worth.has-city {
+    display: none;
+  }
+  .pcard__city {
+    gap: 5px;
+    font-size: 10px;
+  }
+  .city-panel {
+    width: 100%;
+    padding: 5px 10px 6px;
+  }
+  .city-stats dd {
+    font-size: 12px;
+  }
+}
+
+/* Wide landscape: actions live in a narrow right column, so zones go 2 × 2 with the icon beside the text. */
+@media (min-width: 1100px) and (min-aspect-ratio: 5/4) {
+  .zone-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Name beside a small icon; effect and forecast span the card so nothing is clipped. */
+  .zone-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "icon name" "effect effect" "fc fc";
+    align-items: center;
+    column-gap: 5px;
+    row-gap: 2px;
+    padding: 6px 6px 5px;
+    text-align: left;
+  }
+  .zone-card .zone-icon {
+    grid-area: icon;
+    width: 18px;
+    height: 18px;
+  }
+  .zone-card__name {
+    grid-area: name;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .zone-card__effect {
+    grid-area: effect;
+    text-align: left;
+  }
+  .zone-card__fc {
+    grid-area: fc;
+    justify-content: flex-start;
+  }
+}
+
+/* ───────── Rezone (own zoned parcel) ───────── */
+.rezone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.rezone__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 2px dashed #cdb6ff;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.rezone.is-open .rezone__toggle {
+  border-style: solid;
+  color: var(--ink);
+}
+.rezone__cost {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--grape-soft, #efe7ff);
+  color: var(--ink);
+}
+.rezone__zones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  gap: 6px;
+  animation: pop-in 220ms var(--ease-bounce) both;
+}
+.zone-card--mini {
+  flex: 0 1 auto;
+  flex-direction: row;
+  gap: 4px;
+  padding: 4px 8px 4px 5px;
+  border-color: color-mix(in srgb, var(--zc) 45%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rezone__zones {
+    animation: none;
+  }
+}
+
+/* Accessibility: a high-contrast, two-tone focus ring on the city UI (the global sky ring
+   disappears on the pastel zone cards), and zone glyphs beside upcoming tile steps. */
+.zone-card:focus-visible,
+.rezone__toggle:focus-visible,
+.city-panel__head:focus-visible,
+.upnext__tile:focus-visible {
+  outline: 3px solid var(--ink, #3b2a5c);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #fff;
+}
+.upnext__steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.upnext__steps .zone-icon {
+  opacity: 0.85;
+}

@@ -1,18 +1,26 @@
-import { useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Outlines, Sparkles } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group, MeshToonMaterial } from "three";
+import type { Zone } from "@dd/engine";
 import { PALETTE, shade, tint } from "./palette";
+import { ZONE_SCALE, ZoneBuilding } from "./ZoneBuildings";
 import { RBox } from "./RBox";
 import { worldTime } from "./Sea";
 import { TOON_RAMP } from "./toon";
 import { Toy } from "./Toy";
-import { OUTLINE_PX, useQuality } from "./quality";
+import { nowS, OUTLINE_PX, useQuality } from "./quality";
+import { CONSTRUCT_S, constructionMarks, Scaffold } from "./Scaffold";
 
 interface BuildingProps {
   level: number;
   color: string;
   animate: boolean;
+  /** City mode: zoned parcels get zone-specific buildings. */
+  zone?: Zone;
+  landmark?: boolean;
+  /** Board tile, so a "built" beat on it can show construction first. */
+  tile?: number;
 }
 
 function Outline({ color, on }: { color: string; on: boolean }) {
@@ -235,19 +243,70 @@ function Landmark({ color, outline, animate, sparkles }: { color: string; outlin
  * Chunky toy building for a property level, in the owner's colour. Pops when the level
  * changes; flips round with a squash when the owner changes (takeover).
  */
-export function Building({ level, color, animate }: BuildingProps) {
+const SINK_S = 0.45;
+/** The new building starts rising while the old one is half sunk. */
+const RISE_DELAY_S = 0.3;
+
+export function Building({ level, color, animate, zone, landmark = level >= 4, tile }: BuildingProps) {
   const tier = useQuality((s) => s.tier);
   const ref = useRef<Group>(null);
-  const state = useRef({ level, color, start: -1, flip: false });
+  const sinkRef = useRef<Group>(null);
+  const state = useRef({ level, color, zone, start: -1, flip: false, delay: 0 });
+  // Rezoning: the old zone's building stays mounted just long enough to sink into the lot.
+  const [old, setOld] = useState<{ zone: Zone; level: number } | null>(null);
+  const sinkStart = useRef(-1);
+  const lastZone = useRef(zone);
+  // Construction: a fresh "built" beat on this lot (marked by Celebrations) shows scaffolding
+  // first; the new building pops when it comes down.
+  const [constructing, setConstructing] = useState(0);
+  const constructUntil = useRef(0);
+  const pendingPop = useRef(false);
+  useLayoutEffect(() => {
+    const mark = tile === undefined ? undefined : constructionMarks.get(tile);
+    if (!animate || mark === undefined || nowS() - mark > 0.4) return;
+    constructUntil.current = mark + CONSTRUCT_S;
+    pendingPop.current = true;
+    setConstructing((n) => n + 1);
+    const t = setTimeout(() => setConstructing(0), CONSTRUCT_S * 1000 + 150);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a level change starts construction
+  }, [level]);
+  useEffect(() => {
+    const from = lastZone.current;
+    lastZone.current = zone;
+    if (!animate || !from || !zone || from === zone) return;
+    sinkStart.current = -1;
+    setOld({ zone: from, level });
+    const t = setTimeout(() => setOld(null), (SINK_S + 0.15) * 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a zone change starts the swap
+  }, [zone]);
   useFrame(({ clock }) => {
+    const sink = sinkRef.current;
+    if (sink && old) {
+      if (sinkStart.current < 0) sinkStart.current = clock.elapsedTime;
+      const k = Math.min(1, (clock.elapsedTime - sinkStart.current) / SINK_S);
+      const e = k * k;
+      sink.scale.set(1 - e * 0.25, Math.max(0.001, 1 - e), 1 - e * 0.25);
+      sink.position.y = -e * 0.05;
+      sink.rotation.z = Math.sin(clock.elapsedTime * 40) * 0.03 * (1 - k);
+    }
     const g = ref.current;
     if (!g) return;
     const st = state.current;
-    if (st.level !== level || st.color !== color) {
-      st.flip = st.color !== color && st.level === level;
+    if (st.level !== level || st.color !== color || st.zone !== zone) {
+      st.delay = st.zone && zone && st.zone !== zone ? RISE_DELAY_S : 0;
+      st.flip = st.color !== color && st.level === level && st.zone === zone;
       st.level = level;
       st.color = color;
+      st.zone = zone;
       st.start = animate ? clock.elapsedTime : -1;
+    }
+    if (pendingPop.current) {
+      pendingPop.current = false;
+      st.flip = false;
+      st.start = clock.elapsedTime;
+      st.delay = Math.max(0, constructUntil.current - nowS());
     }
     if (st.start < 0) {
       g.scale.setScalar(1);
@@ -255,7 +314,11 @@ export function Building({ level, color, animate }: BuildingProps) {
       return;
     }
     const dur = st.flip ? 0.8 : 0.6;
-    const t = (clock.elapsedTime - st.start) / dur;
+    const t = (clock.elapsedTime - st.start - st.delay) / dur;
+    if (t < 0) {
+      g.scale.setScalar(0.001);
+      return;
+    }
     if (t >= 1) {
       st.start = -1;
       g.scale.setScalar(1);
@@ -268,13 +331,36 @@ export function Building({ level, color, animate }: BuildingProps) {
     g.rotation.y = st.flip ? (1 - Math.pow(1 - Math.min(1, t * 1.6), 3)) * Math.PI * 2 : 0;
   });
   const outline = tier >= 2;
+  if (zone) {
+    return (
+      <group>
+        {old && (
+          <group ref={sinkRef}>
+            <group scale={ZONE_SCALE}>
+              <ZoneBuilding zone={old.zone} level={old.level} color={color} landmark={landmark} animate={false} />
+            </group>
+          </group>
+        )}
+        <group ref={ref}>
+          <group scale={ZONE_SCALE}>
+            <ZoneBuilding zone={zone} level={level} color={color} landmark={landmark} animate={animate} />
+          </group>
+        </group>
+        {constructing > 0 && <Scaffold key={constructing} height={0.35 + level * 0.12} />}
+        {landmark && tier > 0 && <Sparkles count={8} scale={[0.9, 1.6, 0.9]} position={[0, 1.4, 0]} size={3.5} speed={animate ? 0.5 : 0} color="#fff1a8" />}
+      </group>
+    );
+  }
   return (
-    <group ref={ref}>
+    <group>
+      {constructing > 0 && <Scaffold key={constructing} height={0.35 + level * 0.1} />}
+      <group ref={ref}>
       {level <= 0 && <Flag color={color} animate={animate} outline={outline} />}
       {level === 1 && <Outpost color={color} outline={outline} />}
       {level === 2 && <Villa color={color} outline={outline} animate={animate && tier > 0} />}
       {level === 3 && <Tower color={color} outline={outline} animate={animate} />}
       {level >= 4 && <Landmark color={color} outline={outline} animate={animate} sparkles={tier > 0} />}
+      </group>
     </group>
   );
 }

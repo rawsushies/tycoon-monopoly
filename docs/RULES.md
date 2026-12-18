@@ -160,3 +160,44 @@ keep-value, which shrinks as rounds run out per charge left), while easy spends 
 - Underdog ×3 salary is a strong rubber band; if it feels unfair in playtests, ×2.5 costs ~2 pp on the
   round-10 metric (≈ 66–68%).
 - 4p median turns 71 vs target 70 (see above).
+
+## City Tycoon rules (Phase C, active when `balance.city` is set)
+
+Contract: `CityConfig`, `Zone`, `CityStats` in `packages/engine/src/types.ts`. Classic rules apply unchanged when `balance.city` is absent (the frozen test fixtures).
+
+- **Parcels and districts.** City tiles are parcels. A colour group is a district.
+- **Zoning.** Landing on an unowned parcel (or an own parcel without a zone) opens `awaitBuild` with `needsZone: true`. Every `build` then carries a `zone`: residential, commercial, industrial or civic; `getLegalActions` lists each affordable level × the four zones (in that order). Without `needsZone` a `build` must carry no zone. The `zoned` event fires before the `propertyBought`/`built` events. The zone is kept on takeover and cleared when the parcel is sold back to the bank. Resorts have no zone.
+- **Rent.** City toll = the classic toll × `zones[zone].tollMultiplier`, then × `districtMultiplier` when the owner holds the whole district, then × `hubMultiplier` when that district is also all one zone.
+- **Per-turn economy.** At the start of each turn of a live player, right after `turnStarted` and before rolling (including turns spent on the island or on the jetport), the engine settles that player's city and emits `cityIncome` (only if they own at least one zoned parcel). `cash += net`; a negative net is capped at the player's cash and never causes debt; the event's `net` is the amount actually applied.
+  - **Units.** Each parcel counts `level + 1` units.
+  - **Population, jobs, pollution, civic.** Population = Σ residential units × `population`. Jobs = Σ commercial and industrial units × `jobs`. Pollution and civic happiness are the units × `pollution` / `happiness`.
+  - **City happiness.** `baseHappiness` + Σ own civic happiness − Σ own pollution, plus adjacency effects.
+  - **Adjacency.** Parcels next to each other on the board (tile index ± 1, wrapping; a non-city tile in between breaks adjacency), any owner, affect each other. Only zoned parcels count. A residential parcel gains `adjacencyCivicHappiness` per neighbouring civic unit and loses `adjacencyPollutionHappiness` per neighbouring pollution point. Each of these is added to the owner's city happiness.
+  - **Gross income per parcel.** land price × `incomeRate` × units × modifiers:
+    - residential × clamp(happiness / base, happinessFactorMin, happinessFactorMax)
+    - commercial × clamp(population / jobs, demand bounds) × (1 + `commercialNearResidentialBonus` × adjacent residential parcels)
+    - industrial (steady: ignores demand) × (1 + `industrialClusterBonus` × adjacent industrial parcels)
+    - civic (steady service fees: no demand, adjacency or civic-district modifier; `incomeRate` 0 = earns nothing)
+    - × (1 + `civicDistrictBonus` × civic parcels the owner holds in the same district) for residential, commercial and industrial parcels (civic services; `civicDistrictBonus` absent = 0)
+    - × district / hub multipliers as for rent
+  - Each parcel's income is rounded; gross = Σ parcel incomes. Demand is 1 when the city has no jobs.
+  - **Upkeep.** Σ value × `upkeepRate` of the parcel's zone, rounded once. Net = gross − upkeep. Resorts have no income or upkeep.
+- **Rezoning.** When `rezoneCostRate` is set, an `awaitBuild` on the player's own **zoned** parcel (landing on it, or right after taking it over) also lists `rezone {zone}` for each of the three other zones, if cash ≥ the cost = round(parcel value × `rezoneCostRate`). If no upgrade is affordable but a rezone is, the phase still opens with `maxLevel = level` (no builds; `rezone`/`skip` only). `rezone` pays the bank, changes the zone (level and value unchanged), emits `rezoned {from, to, cost}` and keeps `awaitBuild` with `rezoned: true` and `maxLevel` recomputed for the remaining cash (never below `level`); no second rezone in the same visit, while `build`/`skip` stay legal. Unzoned parcels (`needsZone`) and resorts can't be rezoned. Absent = no rezoning.
+- **District development (landmarks).** When `landmarkMinDistrictParcels` is set, an upgrade offer on an own parcel caps at the tower (level 3) unless at least min(`landmarkMinDistrictParcels`, district size) parcels of that district are owned — by anyone, the parcel itself included (a developed neighbourhood); then the landmark (level 4) is offered as usual. Absent = no gate.
+- **City fortune cards.** These effects only exist in city mode: outside it they are removed from the deck before the draw (so classic draws are unchanged). All amounts are rounded.
+  - `cityBoom {multiplier}`: collect `multiplier` × your current city gross income (as in `cityStatsOf`) from the bank.
+  - `smogFine {perUnit}`: pay `perUnit` × your industrial units to the bank (like `payCash`: liquidation, then bankruptcy, if short). Nothing happens with no industrial units.
+  - `festival {perUnit}`: collect `perUnit` × your civic units from the bank.
+- **Mayor perks.** Each player may bring one perk (`PlayerSetup.perk`: `planner`, `baron`, `shopkeeper` or `patron`); absent = none. A perk only exists when `balance.city.perks[perk]` is defined: `createGame` drops it from the player otherwise (classic games and the frozen fixtures never have one). Perks are fixed for the game and only change the owner's own numbers (`PerkDef`, every field optional, absent = neutral):
+  - `rezoneCostFactor`: the owner's rezone cost = round(value × `rezoneCostRate` × factor).
+  - `happiness`: added to the owner's city happiness.
+  - `pollutionFactor`: pollution of the owner's parcels × factor, both in the owner's city pollution and in the adjacency penalty those parcels give neighbouring residential parcels (any owner).
+  - `incomeFactor[zone]`: gross income of the owner's parcels of that zone × factor (before rounding, after every other modifier).
+  - `civicDistrictExtra`: each own civic parcel counts 1 + this toward `civicDistrictBonus`.
+  - Content perks: Urban Planner (`planner`), Industrial Baron (`baron`), Shopkeeper (`shopkeeper`), Civic Patron (`patron`); numbers in `defaultBalance.city.perks`. Bots take the perk of their personality (mayor → patron, merchant → shopkeeper, industrialist → baron, shark → planner). The Daily City uses no perks (same board for everyone).
+- **Metropolis victory.** A player whose population reaches `metropolisPopulation` wins with reason `metropolis`. This is checked with the other win checks (after builds, takeovers, bankruptcies) and again at the end of every action (so free upgrades count); the existing win paths still apply and take precedence for the same player.
+- **Comeback rules (city).** Both judge "poorest" / "richest" by net worth over live players, strictly (a tie means nobody); the underdog is the same player as for the underdog salary.
+  - **City council grant** (`councilGrantPerRound`). At the start of a turn (in the city settlement, before the city net is applied), if the current player is the strictly poorest live player, the bank pays them round(`councilGrantPerRound` × current round). It is reported as `grant` on that turn's `cityIncome` event, which is then emitted even if the player owns no zoned parcel (gross, upkeep and net 0, no parcels). Cash change for the turn = `grant` + `net`; a negative net is capped at the cash after the grant. Absent/0 = no grant.
+  - **Leader levy** (`leaderLevyRate`). At the start of a turn (in the city settlement), if the current player is the strictly richest live player (judged before the turn's grant and city net) and has gross city income > 0, they pay round(gross × `leaderLevyRate`) to the bank. It is reported as `levy` on that turn's `cityIncome` event and is already subtracted from `net` (net = gross − upkeep − levy, a negative net capped at cash as usual). Absent/0 = off.
+  - **Tenant relief** (`tenantReliefRate`). A toll paid by the strictly poorest live player to the strictly richest live player is reduced to round(toll × (1 − `tenantReliefRate`)). Judged when the toll is charged. Other tolls, takeovers and taxes are unchanged. Absent/0 = off.
+- **Net worth.** Unchanged (cash + invested value).

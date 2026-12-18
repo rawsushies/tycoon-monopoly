@@ -1,4 +1,5 @@
 /** Turn sequencing: continue after a tile resolves, end turn, start the next one. */
+import { settleCity } from "./city";
 import { cur, emit, tileAt, type Ctx } from "./state";
 import { finishByTurnLimit } from "./win";
 
@@ -41,5 +42,6 @@ export function endTurn(ctx: Ctx): void {
 export function startTurn(ctx: Ctx): void {
   const p = cur(ctx);
   emit(ctx, { type: "turnStarted", playerId: p.id, round: ctx.s.round });
+  settleCity(ctx);
   ctx.s.phase = tileAt(ctx.s, p.position)?.kind === "jetport" ? { type: "awaitJetTarget" } : { type: "awaitRoll" };
 }

@@ -1,4 +1,5 @@
 /** Movement, dice and tile resolution. */
+import { canRezone, cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, tollReliefFactor, zoneUnits } from "./city";
 import { charge } from "./debt";
 import { nextInt, nextRandom } from "./rng";
 import { buildCost, canBeTakenOver, maxAffordableLevel, takeoverPrice, tollFor, underdogOf } from "./rules";
@@ -136,6 +137,7 @@ function offerPurchase(ctx: Ctx, tile: TileIndex): boolean {
   if (buildCost(s, tile, -1, 0) > cash) return false;
   const cap = def?.kind === "city" ? s.balance.maxLevelOnPurchase : 0;
   s.phase = { type: "awaitBuild", tile, minLevel: 0, maxLevel: maxAffordableLevel(s, tile, -1, cap, cash) };
+  if (isCityMode(s) && def?.kind === "city") s.phase.needsZone = true;
   return true;
 }
 
@@ -146,12 +148,14 @@ export function offerUpgrade(ctx: Ctx, tile: TileIndex): boolean {
   if (!prop || tileAt(s, tile)?.kind !== "city") return false;
   const cash = cur(ctx).cash;
   const landmark = s.balance.landmarkLevel;
-  if (prop.level >= landmark) return false;
   // Below the tower you may build up to the tower; the landmark needs the tower at the start of the visit.
-  const cap = prop.level < landmark - 1 ? landmark - 1 : landmark;
-  const max = maxAffordableLevel(s, tile, prop.level, cap, cash);
-  if (max <= prop.level) return false;
-  s.phase = { type: "awaitBuild", tile, minLevel: prop.level + 1, maxLevel: max };
+  // City mode: the landmark also needs enough parcels of the district (district development).
+  const cap = prop.level < landmark - 1 || !landmarkAllowed(s, tile, prop.owner) ? landmark - 1 : landmark;
+  const max = prop.level >= landmark ? prop.level : maxAffordableLevel(s, tile, prop.level, cap, cash);
+  // City mode: a rezone alone also opens the phase (no builds: maxLevel = level).
+  if (max <= prop.level && !canRezone(s, prop.owner, tile, cash)) return false;
+  s.phase = { type: "awaitBuild", tile, minLevel: prop.level + 1, maxLevel: Math.max(max, prop.level) };
+  if (isCityMode(s) && !prop.zone) s.phase.needsZone = true;
   return true;
 }
 
@@ -167,7 +171,7 @@ function resolveProperty(ctx: Ctx, tile: TileIndex): void {
     if (!offerUpgrade(ctx, tile)) continueTurn(ctx);
     return;
   }
-  const toll = tollFor(s, tile);
+  const toll = Math.round(tollFor(s, tile) * tollReliefFactor(s, p.id, prop.owner));
   if (toll > 0 && !charge(ctx, toll, prop.owner, { reason: "toll", tile })) return;
   const price = takeoverPrice(s, tile);
   if (canBeTakenOver(s, tile) && p.cash >= price) {
@@ -213,7 +217,8 @@ export function resolveTile(ctx: Ctx, depth = 0): void {
 function drawFortune(ctx: Ctx, depth: number): void {
   const s = ctx.s;
   const p = cur(ctx);
-  const deck = s.fortuneDeck;
+  // City cards only exist in city mode; filtering keeps classic draws identical.
+  const deck = isCityMode(s) ? s.fortuneDeck : s.fortuneDeck.filter((c) => !isCityFortune(c.effect));
   if (deck.length === 0) return continueTurn(ctx);
   const r = nextInt(s.rng, 0, deck.length - 1);
   s.rng = r.rng;
@@ -271,6 +276,17 @@ function drawFortune(ctx: Ctx, depth: number): void {
       }
       return continueTurn(ctx);
     }
+    case "cityBoom":
+      addCash(ctx, p, Math.round(e.multiplier * cityStatsOf(s, p.id).gross), "fortune");
+      return continueTurn(ctx);
+    case "smogFine": {
+      const fine = Math.round(e.perUnit * zoneUnits(s, p.id, "industrial"));
+      if (fine <= 0 || charge(ctx, fine, null, { reason: "fortune" })) continueTurn(ctx);
+      return;
+    }
+    case "festival":
+      addCash(ctx, p, Math.round(e.perUnit * zoneUnits(s, p.id, "civic")), "fortune");
+      return continueTurn(ctx);
   }
 }
 

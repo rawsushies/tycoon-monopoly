@@ -91,10 +91,15 @@ export function RollPanel({ game, me, legal, act }: PanelProps) {
         </div>
       )}
 
+      {napping && (
+        <p className="action-panel__sub" data-testid="island-tradeoff">
+          Pay bail {formatMoney(game.balance.bail)} to roll now, or try for doubles ({me.islandTurns} nap{me.islandTurns > 1 ? "s" : ""} left). City income still arrives each turn.
+        </p>
+      )}
       <div className="action-panel__row">
         {napping && (
           <button type="button" className="btn btn--sky" disabled={!bail} onClick={() => bail && act(bail)} data-testid="pay-bail">
-            Pay bail {formatMoney(game.balance.bail)}
+            Pay bail {formatMoney(game.balance.bail)} to roll now
           </button>
         )}
         <button

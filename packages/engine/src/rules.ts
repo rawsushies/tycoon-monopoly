@@ -1,5 +1,6 @@
 /** Read-only rule calculations (costs, tolls, worth, board geometry). */
 import { tollEscalationOf } from "./balance";
+import { cityTollFactor } from "./city";
 import { playerById, tileAt } from "./state";
 import type { GameState, PlayerId, TileIndex } from "./types";
 
@@ -51,7 +52,7 @@ export function tollFor(state: GameState, tile: TileIndex): number {
   const late = tollEscalationOf(state);
   if (def.kind === "city") {
     const gala = state.galaTile === tile ? b.galaMultiplier : 1;
-    return Math.round(def.price * (b.tollMultipliers[prop.level] ?? 0) * gala * late);
+    return Math.round(def.price * (b.tollMultipliers[prop.level] ?? 0) * gala * late * cityTollFactor(state, tile));
   }
   if (def.kind === "resort") {
     const count = Object.keys(state.properties).filter(
@@ -88,19 +89,29 @@ export function canBeTakenOver(state: GameState, tile: TileIndex): boolean {
  * fewer than two players are alive.
  */
 export function underdogOf(state: GameState): PlayerId | null {
-  let low: { id: PlayerId; worth: number } | null = null;
+  return extremeOf(state, -1);
+}
+
+/** The live player with the strictly highest net worth, or null on a tie or with fewer than two alive. */
+export function leaderOf(state: GameState): PlayerId | null {
+  return extremeOf(state, 1);
+}
+
+/** sign −1: strictly lowest net worth; +1: strictly highest. */
+function extremeOf(state: GameState, sign: 1 | -1): PlayerId | null {
+  let best: { id: PlayerId; worth: number } | null = null;
   let tie = false;
   let live = 0;
   for (const p of state.players) {
     if (p.bankrupt) continue;
     live++;
-    const w = netWorth(state, p.id);
-    if (!low || w < low.worth) {
-      low = { id: p.id, worth: w };
+    const w = sign * netWorth(state, p.id);
+    if (!best || w > best.worth) {
+      best = { id: p.id, worth: w };
       tie = false;
-    } else if (w === low.worth) tie = true;
+    } else if (w === best.worth) tie = true;
   }
-  return live >= 2 && low && !tie ? low.id : null;
+  return live >= 2 && best && !tie ? best.id : null;
 }
 
 /** Cash + sum of property values. */

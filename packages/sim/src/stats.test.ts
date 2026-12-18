@@ -200,6 +200,16 @@ describe("applyOverrides", () => {
     expect(defaultBalance).toEqual(before); // never mutated
   });
 
+  it("sets nested city fields without touching the original", () => {
+    const before = structuredClone(defaultBalance);
+    const b = applyOverrides(defaultBalance, ["city.civicDistrictBonus=0.7", "city.zones.civic.happiness=9"]);
+    expect(b.city?.civicDistrictBonus).toBe(0.7);
+    expect(b.city?.zones.civic.happiness).toBe(9);
+    expect(b.city?.zones.residential).toEqual(defaultBalance.city?.zones.residential);
+    expect(defaultBalance).toEqual(before);
+    expect(() => applyOverrides(defaultBalance, ["city.nope.x=1"])).toThrow(/bad key/);
+  });
+
   it("rejects malformed overrides", () => {
     expect(() => applyOverrides(defaultBalance, ["nonsense"])).toThrow(/key=value/);
     expect(() => applyOverrides(defaultBalance, ["a.b.c=1"])).toThrow(/bad key/);
