@@ -50,7 +50,7 @@ function toon(color: string): MeshToonMaterial {
 }
 
 /** One window material for every zoned building; brightens and warms at dusk. */
-const windowMat = new MeshToonMaterial({ color: PALETTE.window, emissive: PALETTE.window, emissiveIntensity: 0.25, gradientMap: TOON_RAMP });
+export const windowMat = new MeshToonMaterial({ color: PALETTE.window, emissive: PALETTE.window, emissiveIntensity: 0.25, gradientMap: TOON_RAMP });
 const goldMat = new MeshStandardMaterial({ color: PALETTE.gold, emissive: PALETTE.goldDeep, emissiveIntensity: 0.25, roughness: 0.3, metalness: 0.4 });
 const waterMat = new MeshToonMaterial({ color: "#7fd6f2", emissive: "#5fc8ec", emissiveIntensity: 0.25, gradientMap: TOON_RAMP });
 

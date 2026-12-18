@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Color, ShaderMaterial, Vector4 } from "three";
+import { Color, ShaderMaterial, Vector4, type MeshBasicMaterial } from "three";
 import { frameGeometry } from "./geo";
 import { useAmbient } from "./quality";
 
@@ -21,7 +21,7 @@ export function castSeaShadow(x: number, z: number, radius: number, strength: nu
 }
 
 /** Shared "how late in the day is it" value (0 = noon, ~0.9 = golden hour). */
-export const worldTime = { dusk: 0 };
+export const worldTime = { dusk: 0, morning: 0 };
 
 const vertex = /* glsl */ `
   uniform float uTime;
@@ -150,13 +150,21 @@ function ShaderSea({ half }: { half: number }) {
 }
 
 /** LOW_FX: flat water plus a static foam ring. */
+const FLAT_DAY = new Color("#7fdcef");
+const FLAT_DUSK = new Color("#a9b8ee");
+
 function FlatSea({ half }: { half: number }) {
   const foam = useMemo(() => frameGeometry(half + 0.35, half - 0.1, 0.8, 0.45), [half]);
+  const water = useRef<MeshBasicMaterial>(null);
+  // Cheap day cycle for LOW_FX: the flat water drifts towards a dusky lilac.
+  useFrame(() => {
+    water.current?.color.copy(FLAT_DAY).lerp(FLAT_DUSK, worldTime.dusk * 0.7);
+  });
   return (
     <group>
       <mesh position={[0, SEA_LEVEL, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[220, 220]} />
-        <meshBasicMaterial color="#7fdcef" />
+        <meshBasicMaterial ref={water} color="#7fdcef" />
       </mesh>
       <mesh position={[0, SEA_LEVEL + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={foam}>
         <meshBasicMaterial color="#ffffff" />

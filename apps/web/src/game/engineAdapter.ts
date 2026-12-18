@@ -4,14 +4,25 @@
  */
 import * as engine from "@dd/engine";
 import * as bots from "@dd/bots";
-import { defaultBalance, fortuneDeck, sunnyMetro } from "@dd/content";
-import type { Action, ApplyResult, BotLevel, GameState, PlayerId, PlayerSetup, TileIndex } from "@dd/engine";
+import { defaultBalance, fortuneDeck, maps } from "@dd/content";
+import type { Action, ApplyResult, BotLevel, GameState, MapDef, PlayerId, PlayerSetup, TileIndex } from "@dd/engine";
 
 /** Kept for the debug snapshot (`window.__dd`) and tests; the engine is always real now. */
 export const ENGINE_READY = true;
 
-export function createMatch(seed: number, players: PlayerSetup[]): GameState {
-  return engine.createGame({ seed, map: sunnyMetro, balance: defaultBalance, fortuneDeck, players });
+/** Every playable map, in menu order. */
+export const MAPS: readonly MapDef[] = maps;
+
+/** The map with this id, or the first map when the id is missing or unknown. */
+export function mapById(id: string | undefined): MapDef {
+  const found = id ? maps.find((m) => m.id === id) : undefined;
+  const first = maps[0];
+  if (!found && !first) throw new Error("no maps in @dd/content");
+  return (found ?? first)!;
+}
+
+export function createMatch(seed: number, players: PlayerSetup[], mapId?: string): GameState {
+  return engine.createGame({ seed, map: mapById(mapId), balance: defaultBalance, fortuneDeck, players });
 }
 
 export const applyAction = (state: GameState, action: Action): ApplyResult => engine.applyAction(state, action);

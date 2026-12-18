@@ -209,7 +209,7 @@ export function Tile({ tile, motion, onPick }: TileProps) {
         {tile.building && (
           <group position={tile.kind === "resort" ? [-0.28, 0, 0.02] : [0, 0, 0]} scale={tile.kind === "resort" ? 0.8 : 1}>
             <Bounce on={tile.gala} motion={motion}>
-              <Building level={tile.building.level} color={tile.building.color} zone={tile.building.zone} landmark={tile.building.landmark} animate={motion} />
+              <Building level={tile.building.level} color={tile.building.color} zone={tile.building.zone} landmark={tile.building.landmark} animate={motion} tile={tile.index} />
             </Bounce>
           </group>
         )}

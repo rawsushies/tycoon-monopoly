@@ -64,10 +64,14 @@ export interface FxRequest {
  */
 export function fxListForEvent(event: GameEvent, money: (n: number) => string): FxRequest[] {
   if (event.type === "cityIncome") {
-    return event.parcels
+    const labels: FxRequest[] = event.parcels
       .filter((p) => p.income > 0)
       .slice(0, 12)
       .map((p, i) => ({ kind: "income" as const, tile: p.tile, label: `+${money(p.income)}`, delay: i * 70 }));
+    // Council grant: one label over the player's token.
+    if (event.grant && event.grant > 0)
+      labels.push({ kind: "income", tile: "player", playerId: event.playerId, label: `Council grant +${money(event.grant)}`, delay: labels.length * 70 });
+    return labels;
   }
   if (event.type === "zoned") return [{ kind: "zone", tile: event.tile, zone: event.zone }];
   if (event.type === "rezoned")

@@ -47,6 +47,8 @@ describe("city presentation helpers", () => {
     const e: GameEvent = { type: "cityIncome", playerId: "p0", gross: 30, upkeep: 5, net: 25, population: 10, happiness: 50, parcels: [{ tile: 1, income: 20 }, { tile: 2, income: 0 }, { tile: 4, income: 10 }] };
     const fx = fxListForEvent(e, (n) => String(n));
     expect(fx.map((f) => [f.kind, f.tile, f.label])).toEqual([["income", 1, "+20"], ["income", 4, "+10"]]);
+    const grant = fxListForEvent({ ...e, parcels: [], grant: 60 }, (n) => String(n));
+    expect(grant).toEqual([{ kind: "income", tile: "player", playerId: "p0", label: "Council grant +60", delay: 0 }]);
     expect(fxListForEvent({ type: "zoned", playerId: "p0", tile: 3, zone: "civic" }, String)).toEqual([{ kind: "zone", tile: 3, zone: "civic" }]);
   });
 

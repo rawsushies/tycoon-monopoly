@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Outlines, Sparkles } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group, MeshToonMaterial } from "three";
@@ -9,7 +9,8 @@ import { RBox } from "./RBox";
 import { worldTime } from "./Sea";
 import { TOON_RAMP } from "./toon";
 import { Toy } from "./Toy";
-import { OUTLINE_PX, useQuality } from "./quality";
+import { nowS, OUTLINE_PX, useQuality } from "./quality";
+import { CONSTRUCT_S, constructionMarks, Scaffold } from "./Scaffold";
 
 interface BuildingProps {
   level: number;
@@ -18,6 +19,8 @@ interface BuildingProps {
   /** City mode: zoned parcels get zone-specific buildings. */
   zone?: Zone;
   landmark?: boolean;
+  /** Board tile, so a "built" beat on it can show construction first. */
+  tile?: number;
 }
 
 function Outline({ color, on }: { color: string; on: boolean }) {
@@ -244,7 +247,7 @@ const SINK_S = 0.45;
 /** The new building starts rising while the old one is half sunk. */
 const RISE_DELAY_S = 0.3;
 
-export function Building({ level, color, animate, zone, landmark = level >= 4 }: BuildingProps) {
+export function Building({ level, color, animate, zone, landmark = level >= 4, tile }: BuildingProps) {
   const tier = useQuality((s) => s.tier);
   const ref = useRef<Group>(null);
   const sinkRef = useRef<Group>(null);
@@ -253,6 +256,21 @@ export function Building({ level, color, animate, zone, landmark = level >= 4 }:
   const [old, setOld] = useState<{ zone: Zone; level: number } | null>(null);
   const sinkStart = useRef(-1);
   const lastZone = useRef(zone);
+  // Construction: a fresh "built" beat on this lot (marked by Celebrations) shows scaffolding
+  // first; the new building pops when it comes down.
+  const [constructing, setConstructing] = useState(0);
+  const constructUntil = useRef(0);
+  const pendingPop = useRef(false);
+  useLayoutEffect(() => {
+    const mark = tile === undefined ? undefined : constructionMarks.get(tile);
+    if (!animate || mark === undefined || nowS() - mark > 0.4) return;
+    constructUntil.current = mark + CONSTRUCT_S;
+    pendingPop.current = true;
+    setConstructing((n) => n + 1);
+    const t = setTimeout(() => setConstructing(0), CONSTRUCT_S * 1000 + 150);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a level change starts construction
+  }, [level]);
   useEffect(() => {
     const from = lastZone.current;
     lastZone.current = zone;
@@ -283,6 +301,12 @@ export function Building({ level, color, animate, zone, landmark = level >= 4 }:
       st.color = color;
       st.zone = zone;
       st.start = animate ? clock.elapsedTime : -1;
+    }
+    if (pendingPop.current) {
+      pendingPop.current = false;
+      st.flip = false;
+      st.start = clock.elapsedTime;
+      st.delay = Math.max(0, constructUntil.current - nowS());
     }
     if (st.start < 0) {
       g.scale.setScalar(1);
@@ -322,17 +346,21 @@ export function Building({ level, color, animate, zone, landmark = level >= 4 }:
             <ZoneBuilding zone={zone} level={level} color={color} landmark={landmark} animate={animate} />
           </group>
         </group>
+        {constructing > 0 && <Scaffold key={constructing} height={0.35 + level * 0.12} />}
         {landmark && tier > 0 && <Sparkles count={8} scale={[0.9, 1.6, 0.9]} position={[0, 1.4, 0]} size={3.5} speed={animate ? 0.5 : 0} color="#fff1a8" />}
       </group>
     );
   }
   return (
-    <group ref={ref}>
+    <group>
+      {constructing > 0 && <Scaffold key={constructing} height={0.35 + level * 0.1} />}
+      <group ref={ref}>
       {level <= 0 && <Flag color={color} animate={animate} outline={outline} />}
       {level === 1 && <Outpost color={color} outline={outline} />}
       {level === 2 && <Villa color={color} outline={outline} animate={animate && tier > 0} />}
       {level === 3 && <Tower color={color} outline={outline} animate={animate} />}
       {level >= 4 && <Landmark color={color} outline={outline} animate={animate} sparkles={tier > 0} />}
+      </group>
     </group>
   );
 }

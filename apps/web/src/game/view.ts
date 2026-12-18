@@ -126,7 +126,8 @@ export function applyBeat(view: BoardView, beat: Beat, islandTile: TileIndex | n
       return { ...view, cash, properties: { ...view.properties, [e.tile]: { ...prev, zone: e.to } } };
     }
     case "cityIncome":
-      addCash(cash, e.playerId, e.net);
+      // A council grant is paid on top of `net` (it is already in the engine's cash).
+      addCash(cash, e.playerId, e.net + (e.grant ?? 0));
       return { ...view, cash };
     case "tollPaid":
       addCash(cash, e.from, -e.amount);
@@ -209,7 +210,7 @@ const BASE_MS: Partial<Record<GameEvent["type"] | "hop" | "teleport", number>> =
 /** How long a beat holds the queue, in ms. 0 means apply immediately. */
 export function beatDuration(beat: Beat, speed: Speed, reducedMotion: boolean): number {
   if (speed === "skip") return 0;
-  if (beat.kind === "event" && beat.event.type === "cityIncome" && beat.event.parcels.length === 0) return 0;
+  if (beat.kind === "event" && beat.event.type === "cityIncome" && beat.event.parcels.length === 0 && !beat.event.grant) return 0;
   const key = beat.kind === "hop" ? (beat.teleport ? "teleport" : "hop") : beat.event.type;
   let ms = BASE_MS[key] ?? 0;
   if (reducedMotion) ms = Math.min(ms, beat.kind === "hop" ? 60 : 450);

@@ -65,6 +65,13 @@ export function addTrauma(amount: number): void {
 }
 
 /** Dusk amount 0..1 from match progress: a soft day → golden-hour tint over the rounds. */
+/** 1 at the first round (soft morning light), easing to 0 (noon) by a quarter of the match. */
+export function morningFor(round: number, limit: number): number {
+  const t = Math.min(1, Math.max(0, (round - 1) / Math.max(1, limit - 1)));
+  const s = Math.max(0, 1 - t / 0.25);
+  return s * s;
+}
+
 export function duskFor(round: number, limit: number): number {
   const t = Math.min(1, Math.max(0, (round - 1) / Math.max(1, limit - 1)));
   const s = Math.min(1, Math.max(0, (t - 0.35) / 0.6));

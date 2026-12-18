@@ -10,7 +10,7 @@ import { CameraRig } from "./CameraRig";
 import { Dice } from "./Dice";
 import { Effects } from "./Effects";
 import { Atmosphere } from "./Atmosphere";
-import { LOW_FX, duskFor, useQuality } from "./quality";
+import { LOW_FX, duskFor, morningFor, useQuality } from "./quality";
 import { Scenery } from "./Scenery";
 import { OwnerGlowPulse, Tile, TileBases, TILE_TOP } from "./Tile";
 import { Celebrations } from "./Celebrations";
@@ -21,6 +21,7 @@ import { CityLife } from "./CityLife";
 import { CityTraffic } from "./CityTraffic";
 import { ZoneWindowGlow } from "./ZoneBuildings";
 import { Districts } from "./Districts";
+import { Metro } from "./Metro";
 
 function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
   const view = useGameStore((s) => s.view);
@@ -129,6 +130,7 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
       <ZoneWindowGlow />
       <CityLife tiles={tiles} />
       <CityTraffic tiles={tiles} sideLength={game.map.sideLength} />
+      <Metro game={game} view={view} />
       {tier > 0 && <Particles />}
       <Celebrations positionOf={positionOf} />
     </>
@@ -161,9 +163,9 @@ export default function BoardScene() {
       camera={{ fov: 34, near: 0.1, far: 200, position: [0, 12, 10] }}
       gl={{ antialias: !LOW_FX, alpha: true, powerPreference: "high-performance" }}
       onPointerMissed={() => useGameStore.getState().inspect(null)}
-      onCreated={({ gl }) => {
-        // Dev-only handle for checking draw calls (`gl.info.render.calls`) from the console.
-        if (import.meta.env.DEV) (window as unknown as { __ddGl?: unknown }).__ddGl = gl;
+      onCreated={({ gl, scene }) => {
+        // Dev-only handles for checking draw calls (`gl.info.render.calls`) and the scene from the console.
+        if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __ddGl: gl, __ddScene: scene });
       }}
     >
       {!LOW_FX && (
@@ -179,7 +181,7 @@ export default function BoardScene() {
           }}
         />
       )}
-      <Atmosphere dusk={dusk} shadows={!LOW_FX && tier >= 2} />
+      <Atmosphere dusk={dusk} morning={morningFor(round, limit)} shadows={!LOW_FX && tier >= 2} />
       <CameraRig boardSpan={game.map.sideLength * CELL} />
       <BoardContents game={game} dusk={dusk} />
     </Canvas>

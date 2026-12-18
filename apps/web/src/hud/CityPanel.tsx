@@ -20,6 +20,8 @@ export function CityPanel() {
   const game = useGameStore((s) => s.game);
   const view = useGameStore((s) => s.view);
   const phone = useMediaQuery("(max-width: 640px)");
+  // Short screens (1280×720, 1366×768) start folded so the left column never runs off the bottom.
+  const short = useMediaQuery("(max-height: 800px)");
   const [open, setOpen] = useState<boolean | null>(null);
   const me = game?.players.find((p) => !p.isBot);
   const stats = useMemo(() => {
@@ -30,7 +32,7 @@ export function CityPanel() {
   if (!game || !me || !stats || me.bankrupt) return null;
   const target = metropolisTarget(game);
   const base = game.balance.city?.baseHappiness ?? 50;
-  const expanded = open ?? !phone;
+  const expanded = open ?? !(phone || short);
   const pct = target ? Math.min(100, Math.round((stats.population / target) * 100)) : 0;
   const districts = stats.districts.map((id) => game.map.groups.find((g) => g.id === id)).filter((g) => !!g);
 

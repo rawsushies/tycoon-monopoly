@@ -427,3 +427,51 @@
   font-weight: 900;
   color: var(--ink);
 }
+
+/* ───────── Map picker ───────── */
+.map-picks {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px;
+}
+.map-pick {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 120px;
+  padding: 8px 10px;
+  border: 3px solid var(--line, #eee6f6);
+  border-radius: 18px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.map-pick.is-on {
+  border-color: var(--grape);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--grape) 18%, transparent);
+}
+.map-pick__name {
+  font-size: 14px;
+  font-weight: 900;
+}
+.map-pick__meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-faint);
+}
+.map-preview {
+  display: block;
+}
+@media (max-width: 420px) {
+  .map-pick {
+    min-width: 104px;
+    padding: 6px;
+  }
+  .map-preview {
+    width: 72px;
+    height: 72px;
+  }
+}

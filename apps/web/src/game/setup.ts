@@ -7,6 +7,8 @@ export interface MatchSetup {
   bots: BotLevel[];
   /** Empty string = random seed. */
   seed: string;
+  /** Id of a map from `maps` in @dd/content; unknown ids fall back to the first map. */
+  mapId?: string;
 }
 
 export const DEFAULT_SETUP: MatchSetup = { playerName: "You", bots: ["normal", "normal", "normal"], seed: "" };
@@ -24,7 +26,9 @@ export function parseSetup(raw: unknown): MatchSetup {
     typeof obj.playerName === "string" && obj.playerName.trim() ? obj.playerName.slice(0, 16) : DEFAULT_SETUP.playerName;
   const bots = Array.isArray(obj.bots) ? obj.bots.filter(isBotLevel).slice(0, 3) : [];
   const seed = typeof obj.seed === "string" ? obj.seed.slice(0, 12) : "";
-  return { playerName, bots: bots.length ? bots : DEFAULT_SETUP.bots, seed };
+  const out: MatchSetup = { playerName, bots: bots.length ? bots : DEFAULT_SETUP.bots, seed };
+  if (typeof obj.mapId === "string" && obj.mapId) out.mapId = obj.mapId.slice(0, 40);
+  return out;
 }
 
 export function loadSetup(): MatchSetup {

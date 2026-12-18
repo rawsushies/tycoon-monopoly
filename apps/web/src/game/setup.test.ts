@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETUP, parseSetup, playersFromSetup, resolveSeed } from "./setup";
 import { tilePlacement } from "./boardLayout";
+import { createMatch, mapById, MAPS } from "./engineAdapter";
 
 describe("setup", () => {
   it("sanitises stored setups", () => {
@@ -10,6 +11,19 @@ describe("setup", () => {
       bots: ["hard", "easy"],
       seed: "42",
     });
+  });
+
+  it("keeps a chosen map id and drops junk", () => {
+    expect(parseSetup({ playerName: "Kiki", bots: ["easy"], seed: "", mapId: "harbor" }).mapId).toBe("harbor");
+    expect(parseSetup({ playerName: "Kiki", bots: ["easy"], seed: "", mapId: 7 }).mapId).toBeUndefined();
+  });
+
+  it("builds a match on every map, falling back to the first for unknown ids", () => {
+    for (const m of MAPS) {
+      const game = createMatch(1, playersFromSetup({ playerName: "Kiki", bots: ["easy"], seed: "" }), m.id);
+      expect(game.map.id).toBe(m.id);
+    }
+    expect(mapById("nope").id).toBe(MAPS[0]!.id);
   });
 
   it("resolves seeds deterministically", () => {

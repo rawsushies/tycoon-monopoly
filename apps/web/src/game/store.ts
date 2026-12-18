@@ -76,14 +76,22 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
       if (added.length > 0) patch.fx = [...get().fx.filter((f) => now - f.born < 2500 + (f.delay ?? 0)), ...added];
     }
-    if (event.type === "cityIncome" && get().speed !== "skip" && event.parcels.length > 0) {
+    if (event.type === "cityIncome" && get().speed !== "skip" && (event.parcels.length > 0 || (event.grant ?? 0) > 0)) {
       const player = state.players.find((p) => p.id === event.playerId);
       if (player && !player.isBot) {
+        const grant = event.grant ?? 0;
+        const onlyGrant = event.parcels.length === 0;
         const toast: Toast = {
           id: uid++,
-          title: event.net >= 0 ? `City income +${formatMoney(event.net)}` : `City upkeep −${formatMoney(-event.net)}`,
-          text: `Earned ${formatMoney(event.gross)} · upkeep ${formatMoney(event.upkeep)} · ${event.population} residents`,
-          tone: event.net >= 0 ? "money" : "alert",
+          title: onlyGrant
+            ? `Council grant +${formatMoney(grant)}`
+            : event.net >= 0
+              ? `City income +${formatMoney(event.net)}`
+              : `City upkeep −${formatMoney(-event.net)}`,
+          text: onlyGrant
+            ? "The council helps the smallest city catch up"
+            : `Earned ${formatMoney(event.gross)} · upkeep ${formatMoney(event.upkeep)} · ${event.population} residents${grant > 0 ? ` · grant +${formatMoney(grant)}` : ""}`,
+          tone: event.net + grant >= 0 ? "money" : "alert",
         };
         patch.toasts = [...(patch.toasts ?? get().toasts), toast].slice(-3);
         const gen = generation;
@@ -173,7 +181,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     startMatch: (setup, seed) => {
       saveSetup(setup);
-      const game = createMatch(setup.seed.trim() ? resolveSeed(setup.seed) : (seed ?? resolveSeed(setup.seed)), playersFromSetup(setup));
+      const game = createMatch(setup.seed.trim() ? resolveSeed(setup.seed) : (seed ?? resolveSeed(setup.seed)), playersFromSetup(setup), setup.mapId);
       get().loadState(game);
       set({ setup, log: [{ id: uid++, text: "Let the dice roll! Good luck, tycoons.", color: "#8a7fb0", round: 1 }] });
     },

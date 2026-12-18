@@ -2,7 +2,7 @@
  * Hand-built mid-game GameState for rendering the board and HUD without the engine.
  * Load in the browser with `?fixture=<variant>` (see FIXTURE_VARIANTS).
  */
-import { defaultBalance, fortuneDeck, sunnyMetro } from "@dd/content";
+import { defaultBalance, fortuneDeck, maps } from "@dd/content";
 import type { GameState, Phase, PlayerSetup, PlayerState, PropertyState } from "@dd/engine";
 import { SEAT_COLORS, SEAT_NAMES } from "../game/constants";
 
@@ -101,7 +101,7 @@ export function makeFixture(variant: FixtureVariant = "roll", setups: PlayerSetu
       break;
   }
   return {
-    map: sunnyMetro,
+    map: maps[0]!,
     balance: defaultBalance,
     fortuneDeck,
     seed: 1234,

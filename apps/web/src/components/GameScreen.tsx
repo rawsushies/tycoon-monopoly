@@ -1,6 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { useMediaQuery } from "../hud/lib/useMediaQuery";
 import { useBotDriver } from "../game/useBotDriver";
+import { useGameStore } from "../game/store";
+import { duskFor } from "../three/quality";
 import { ActionPanel } from "../hud/ActionPanel";
 import { CityPanel } from "../hud/CityPanel";
 import { EventLog } from "../hud/EventLog";
@@ -38,8 +40,9 @@ export function GameScreen({ audioControls }: GameScreenProps = {}) {
   useHudDirector();
   // On phones the last-action ticker moves under the player cards so the bottom stack stays short.
   const phone = useMediaQuery("(max-width: 640px)");
+  const dusk = useGameStore((s) => (s.game ? duskFor(s.game.round, s.game.balance.turnLimit ?? 30) : 0));
   return (
-    <main className="screen game-screen" data-testid="game-screen">
+    <main className="screen game-screen" data-testid="game-screen" style={{ ["--dusk" as string]: dusk.toFixed(2) }}>
       <div className="board-wrap">
         <Suspense fallback={<BoardLoading />}>
           <BoardScene />

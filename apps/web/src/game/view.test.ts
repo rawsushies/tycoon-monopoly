@@ -97,4 +97,11 @@ describe("city beats", () => {
     expect(beatDuration({ kind: "event", event }, "1x", false)).toBeGreaterThan(0);
     expect(beatDuration({ kind: "event", event: { ...event, parcels: [] } }, "1x", false)).toBe(0);
   });
+
+  it("adds a council grant on top of net and shows grant-only income", () => {
+    const event: GameEvent = { type: "cityIncome", playerId: "p1", gross: 0, upkeep: 0, net: 0, population: 0, happiness: 50, parcels: [], grant: 60_000 };
+    const v = applyBeat(view, { kind: "event", event }, island);
+    expect(v.cash.p1).toBe((view.cash.p1 ?? 0) + 60_000);
+    expect(beatDuration({ kind: "event", event }, "1x", false)).toBeGreaterThan(0);
+  });
 });
