@@ -24,5 +24,7 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - [x] E10c done (artifact v 1797584190-d577): luck hit/miss feedback, island bail trade-off panel
 - NOTE: never `git commit -a` while an agent is editing (swept web WIP into 8439ee6)
 - [x] E12 PR #3 description updated 16:00 WIB (refresh test counts at FINAL)
+- [ ] E13 (running 16:02 WIB, opus): 4p leader lever (big-city upkeep / leader levy), ship or revert
+- [ ] E14 (next): mayor perks at setup (pick 1 of 3 perks; engine config per player?) — check contract impact first
 - [ ] FINAL (by ~03:00 WIB): full CI set, 4000-game report in balance.ts, artifact, PR #3 ready-for-review + summary; ask user before merging to main (Pages). Delete trigger trig_01BvszKGEt3siAdyUNQHTiow.
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
