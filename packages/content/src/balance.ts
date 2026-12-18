@@ -135,6 +135,17 @@ const CITY: CityConfig = {
  *   zone mix R/C/I/civic    42/11/31/15           45/12/28/15           41/11/32/15
  *   landmarks / game        1.14                  1.73                  2.16
  * Open: 4p round-10 leader stays ~70% (best compromise kept: no relief); maxSteps hits 0.
+ * All maps, final check 2026-12-18 (4000 games each, seed 1; win %; maxSteps 0 everywhere):
+ *   map / players     turns  bankr  group  line  metro  resort  limit  seat-spread  zone R/I %
+ *   sunny-metro 2p      34   25.7   20.3  15.7   18.6   11.1    8.7    2.2        43/31
+ *   sunny-metro 3p      53   11.9   24.2  14.7   18.1   12.6   18.5    1.4        45/28
+ *   sunny-metro 4p      64   14.0   26.6  14.5   14.7   11.5   18.8    1.8        41/32
+ *   harbor-bay 2p       35   24.9   14.8  17.9   22.4    9.2   10.8    1.9        45/26
+ *   harbor-bay 3p       55   10.7   17.2  19.9   22.2    9.6   20.4    0.4        47/23
+ *   harbor-bay 4p       66   13.3   18.1  21.1   17.4   10.5   19.6    1.8        45/25
+ *   maple-hollow 2p     34   28.2   15.9  17.2   22.6    7.6    8.6    1.2        47/29
+ *   maple-hollow 3p     53   12.3   20.7  18.7   22.1    8.8   17.5    0.7        48/28
+ *   maple-hollow 4p     65   14.2   23.4  17.9   17.0    8.2   19.3    0.9        45/30
  */
 export const defaultBalance: BalanceConfig = {
   startingCash: 1_500_000,

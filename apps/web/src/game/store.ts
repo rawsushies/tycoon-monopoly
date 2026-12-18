@@ -8,7 +8,7 @@ import { formatMoney } from "./format";
 import { loadSetup, playersFromSetup, resolveSeed, saveSetup, type MatchSetup } from "./setup";
 import { recordHistory, type HistoryPoint } from "./history";
 import { clearSave, newRecord, parseSave, peekSaveRound, readSaveText, replaySave, writeSave, type SaveRecord } from "./savegame";
-import { applyBeat, beatDuration, planBeats, viewFromState, type Beat, type BoardView, type Speed } from "./view";
+import { applyBeat, beatActor, beatDuration, isRepeatBuild, planBeats, viewFromState, type Beat, type BoardView, type Speed } from "./view";
 
 export type Screen = "title" | "setup" | "game";
 
@@ -60,6 +60,8 @@ let uid = 1;
 /** Bumped on every new match so stale timers from an old match do nothing. */
 let generation = 0;
 let beatTimer: ReturnType<typeof setTimeout> | null = null;
+/** The beat shown last, to shorten repeated build steps. */
+let lastBeat: Beat | null = null;
 
 const prefersReducedMotion = (): boolean =>
   typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -156,7 +158,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const beat = beats.shift()!;
       view = applyBeat(view, beat, island);
       present(beat, game, view);
-      const ms = beatDuration(beat, get().speed, get().reducedMotion);
+      const actor = beatActor(beat);
+      const speed = get().speed;
+      const pace = { bot: speed === "1x" && !!actor && !!game.players.find((p) => p.id === actor)?.isBot, repeat: isRepeatBuild(beat, lastBeat) };
+      lastBeat = beat;
+      const ms = beatDuration(beat, speed, get().reducedMotion, pace);
       if (ms > 0) {
         set({ view, beats, playing: true });
         const gen = generation;

@@ -157,7 +157,9 @@ export function useHudDirector(): void {
 
   // "Your turn!" / "Mochi's turn" banner, once per turn, after animations settle.
   useEffect(() => {
-    if (!game || !idle || game.phase.type === "gameOver") return;
+    // Only when the actor is about to roll: after doubles the buy/sell choice comes first, and
+    // a "Roll again!" banner over a build or liquidation panel reads as the wrong instruction.
+    if (!game || !idle || game.phase.type !== "awaitRoll") return;
     const actor = game.players[game.current];
     if (!actor) return;
     const key = `${game.seed}:${game.round}:${game.current}:${game.extraRoll ? 1 : 0}`;

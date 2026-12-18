@@ -84,6 +84,9 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
 
   if (!view) return null;
   const hopMs = beatDuration({ kind: "hop", playerId: "", to: 0, teleport: false }, speed, reduced) * 0.95;
+  // Bot hops run at the bot pace (see store pump) so the token lands when its beat ends.
+  const botHopMs = beatDuration({ kind: "hop", playerId: "", to: 0, teleport: false }, speed, reduced, { bot: speed === "1x" }) * 0.95;
+  const botJetMs = beatDuration({ kind: "hop", playerId: "", to: 0, teleport: true }, speed, reduced, { bot: speed === "1x" }) * 0.95;
   const jetMs = beatDuration({ kind: "hop", playerId: "", to: 0, teleport: true }, speed, reduced) * 0.95;
   const diceMs = beatDuration({ kind: "event", event: { type: "diceRolled", playerId: "", dice: [1, 1], doubles: false } }, speed, reduced);
   const alive = game.players.filter((p) => !view.bankrupt[p.id]);
@@ -114,7 +117,7 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
             x={x + ox}
             z={z + 0.14 + oz * 0.6}
             baseY={TILE_TOP}
-            travelMs={teleport ? jetMs : hopMs}
+            travelMs={p.isBot ? (teleport ? botJetMs : botHopMs) : teleport ? jetMs : hopMs}
             teleport={teleport}
             active={active && game.phase.type !== "gameOver"}
             bankrupt={view.bankrupt[p.id] ?? false}

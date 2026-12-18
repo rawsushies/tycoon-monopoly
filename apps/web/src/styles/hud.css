@@ -348,6 +348,12 @@
     background: var(--ink-soft);
   }
 }
+.build-panel__why {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
 .build-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));

@@ -456,26 +456,36 @@
 /* Wide landscape: actions live in a narrow right column, so zones go 2 × 2 with the icon beside the text. */
 @media (min-width: 1100px) and (min-aspect-ratio: 5/4) {
   .zone-picker {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Name beside a small icon; effect and forecast span the card so nothing is clipped. */
   .zone-card {
     display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-areas: "icon name" "icon effect";
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "icon name" "effect effect" "fc fc";
     align-items: center;
-    column-gap: 6px;
-    padding: 6px 8px;
+    column-gap: 5px;
+    row-gap: 2px;
+    padding: 6px 6px 5px;
     text-align: left;
   }
   .zone-card .zone-icon {
     grid-area: icon;
+    width: 18px;
+    height: 18px;
   }
   .zone-card__name {
     grid-area: name;
+    font-size: 11.5px;
+    white-space: nowrap;
   }
   .zone-card__effect {
     grid-area: effect;
     text-align: left;
+  }
+  .zone-card__fc {
+    grid-area: fc;
+    justify-content: flex-start;
   }
 }
 

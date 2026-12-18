@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameEvent } from "@dd/engine";
 import { makeFixture } from "../dev/fixtures";
-import { applyBeat, beatDuration, planBeats, viewFromState } from "./view";
+import { applyBeat, beatActor, beatDuration, isRepeatBuild, planBeats, viewFromState, type Beat } from "./view";
 
 const state = makeFixture("roll");
 const island = 8;
@@ -76,6 +76,19 @@ describe("beatDuration", () => {
   });
   it("shortens under reduced motion", () => {
     expect(beatDuration(hop, "1x", true)).toBeLessThan(beatDuration(hop, "1x", false));
+  });
+  it("plays bot beats faster but keeps one dice tempo", () => {
+    expect(beatDuration(hop, "1x", false, { bot: true })).toBeLessThan(beatDuration(hop, "1x", false));
+    const dice: Beat = { kind: "event", event: { type: "diceRolled", playerId: "p1", dice: [2, 3], doubles: false } };
+    expect(beatDuration(dice, "1x", false, { bot: true })).toBe(beatDuration(dice, "1x", false));
+  });
+  it("shortens the later steps of a multi-level build", () => {
+    const built = (level: number): Beat => ({ kind: "event", event: { type: "built", playerId: "p0", tile: 3, level, cost: 10 } });
+    expect(isRepeatBuild(built(2), built(1))).toBe(true);
+    expect(isRepeatBuild(built(1), null)).toBe(false);
+    expect(beatDuration(built(2), "1x", false, { repeat: true })).toBeLessThan(beatDuration(built(1), "1x", false));
+    expect(beatActor(built(1))).toBe("p0");
+    expect(beatActor(hop)).toBe("p0");
   });
 });
 

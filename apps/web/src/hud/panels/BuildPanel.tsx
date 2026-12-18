@@ -43,7 +43,8 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
   const skip = findLegal(legal, "skip");
   const rezones = legal.filter((a): a is Extract<Action, { type: "rezone" }> => a.type === "rezone");
   const rezoneFee = rezones.length > 0 ? rezoneCost(game, phase.tile) : null;
-  const [rezoneOpen, setRezoneOpen] = useState(false);
+  // A rezone-only visit opens the zone list straight away: it is the only choice on offer.
+  const [rezoneOpen, setRezoneOpen] = useState(phase.minLevel > phase.maxLevel);
 
   const zoneAvailable = (z: Zone) => legal.some((a) => a.type === "build" && a.zone === z);
   /** Radio-group keys: arrows (wrapping) and Home/End move and select among available zones. */
@@ -70,10 +71,19 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
     options.push({ level, action, cost, toll: tollFor(after, phase.tile), income: parcelIncome(after, phase.tile) });
   }
   const verb = prop ? "Upgrade" : "Buy";
+  // Rezone-only visit: the engine opens the phase with no build levels (maxed, landmark locked, or short of cash).
+  const rezoneOnly = options.length === 0;
+  const noBuildWhy =
+    prop && prop.level >= game.balance.landmarkLevel
+      ? "Fully built — a landmark can't grow further."
+      : prop && prop.level >= game.balance.landmarkLevel - 1
+        ? "A landmark needs more parcels of this district first."
+        : "Not enough cash to build here right now.";
   return (
     <div className={`action-panel${needsZone ? " action-panel--zone" : ""}`} data-testid="build-panel">
       <p className="action-panel__title">
-        {verb} <strong>{tile?.name}</strong>
+        {rezoneOnly ? "Rezone " : `${verb} `}
+        <strong>{tile?.name}</strong>
         {!needsZone && zone ? (
           <span className={`zone-chip zone-chip--${zone}`}>
             <ZoneIcon zone={zone} size={14} /> {ZONE_INFO[zone].label}
@@ -165,6 +175,11 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
         </div>
       )}
       {needsZone && zone && <p className="zone-picker__hint">{ZONE_INFO[zone].label}: {ZONE_INFO[zone].effect}</p>}
+      {rezoneOnly && (
+        <p className="build-panel__why" data-testid="build-none">
+          {noBuildWhy}
+        </p>
+      )}
       <div className="build-options">
         {options.map((o) => (
           <button
@@ -185,7 +200,7 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
         ))}
       </div>
       <button type="button" className="btn btn--ghost btn--small" disabled={!skip} onClick={() => skip && act(skip)} data-testid="skip-button">
-        Not now
+        {rezoneOnly ? "Keep it" : "Not now"}
       </button>
     </div>
   );

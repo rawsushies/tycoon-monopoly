@@ -207,12 +207,39 @@ const BASE_MS: Partial<Record<GameEvent["type"] | "hop" | "teleport", number>> =
   cityIncome: 650,
 };
 
+/** At 1x, a bot's beats (hops, holds) play this much faster than the human's: watching should not drag. */
+export const BOT_PACE_1X = 0.75;
+/** A repeat `built` on the same tile (one step of a multi-level build) holds this long at 1x. */
+const BUILT_REPEAT_MS = 260;
+
+export interface BeatPace {
+  /** The beat belongs to a bot's turn. */
+  bot?: boolean;
+  /** The beat repeats the previous one (another level of the same build). */
+  repeat?: boolean;
+}
+
 /** How long a beat holds the queue, in ms. 0 means apply immediately. */
-export function beatDuration(beat: Beat, speed: Speed, reducedMotion: boolean): number {
+export function beatDuration(beat: Beat, speed: Speed, reducedMotion: boolean, pace: BeatPace = {}): number {
   if (speed === "skip") return 0;
   if (beat.kind === "event" && beat.event.type === "cityIncome" && beat.event.parcels.length === 0 && !beat.event.grant) return 0;
   const key = beat.kind === "hop" ? (beat.teleport ? "teleport" : "hop") : beat.event.type;
   let ms = BASE_MS[key] ?? 0;
+  if (pace.repeat && key === "built") ms = Math.min(ms, BUILT_REPEAT_MS);
+  // Dice keep one tempo: the 3D dice animation is shared by every seat.
+  if (pace.bot && key !== "diceRolled") ms *= BOT_PACE_1X;
   if (reducedMotion) ms = Math.min(ms, beat.kind === "hop" ? 60 : 450);
   return speed === "2x" ? ms / 2 : ms;
+}
+
+/** Whose turn a beat belongs to, for pacing. */
+export function beatActor(beat: Beat): PlayerId | null {
+  if (beat.kind === "hop") return beat.playerId;
+  const e = beat.event as { playerId?: PlayerId };
+  return typeof e.playerId === "string" ? e.playerId : null;
+}
+
+/** `beat` is another level of the build `prev` just showed. */
+export function isRepeatBuild(beat: Beat, prev: Beat | null): boolean {
+  return beat.kind === "event" && beat.event.type === "built" && prev?.kind === "event" && prev.event.type === "built" && prev.event.tile === beat.event.tile;
 }
