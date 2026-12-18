@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import type { Group, MeshToonMaterial } from "three";
 import type { Zone } from "@dd/engine";
 import { PALETTE, shade, tint } from "./palette";
-import { ZoneBuilding } from "./ZoneBuildings";
+import { ZONE_SCALE, ZoneBuilding } from "./ZoneBuildings";
 import { RBox } from "./RBox";
 import { worldTime } from "./Sea";
 import { TOON_RAMP } from "./toon";
@@ -277,7 +277,9 @@ export function Building({ level, color, animate, zone, landmark = level >= 4 }:
   if (zone) {
     return (
       <group ref={ref}>
-        <ZoneBuilding zone={zone} level={level} color={color} landmark={landmark} animate={animate} />
+        <group scale={ZONE_SCALE}>
+          <ZoneBuilding zone={zone} level={level} color={color} landmark={landmark} animate={animate} />
+        </group>
         {landmark && tier > 0 && <Sparkles count={8} scale={[0.8, 1, 0.8]} position={[0, 0.9, 0]} size={3.5} speed={animate ? 0.5 : 0} color="#fff1a8" />}
       </group>
     );

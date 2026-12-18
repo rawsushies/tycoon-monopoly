@@ -24,6 +24,8 @@ async function playHumanStep(page: Page): Promise<void> {
     return false;
   };
   if (await tryClick("roll-button")) return;
+  // City mode: an unzoned parcel asks for a zone first (one is pre-selected; pick homes explicitly).
+  await tryClick("zone-residential");
   if (await tryClick("build-level-0")) return;
   if (await tryClick("skip-button")) return;
   if (await tryClick("pass-button")) return;
@@ -57,6 +59,7 @@ test("title → setup → match with 3 bots → roll and play a few rounds", asy
   await expect(page.locator('[data-testid^="player-card-"]')).toHaveCount(4);
   await expect(page.getByTestId("player-card-p0")).toContainText("Tester");
   await expect(page.getByTestId("round-counter")).toContainText("Round 1/");
+  await expect(page.getByTestId("city-panel")).toContainText("Your city");
 
   // The human (seat 0) moves first: Roll works and the dice result is reported.
   const roll = page.getByTestId("roll-button");

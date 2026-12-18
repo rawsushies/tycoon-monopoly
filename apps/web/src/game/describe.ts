@@ -59,7 +59,7 @@ export function describeEvent(event: GameEvent, state: GameState): string | null
     case "cityIncome":
       return event.net === 0
         ? null
-        : `${name(event.playerId)}'s city ${event.net > 0 ? "earned" : "cost"} ${formatMoney(Math.abs(event.net))} (pop ${event.population}, ☺ ${Math.round(event.happiness)})`;
+        : `City ${event.net > 0 ? "income" : "upkeep"} for ${name(event.playerId)}: ${event.net > 0 ? "+" : "−"}${formatMoney(Math.abs(event.net))} (pop ${event.population}, mood ${Math.round(event.happiness)})`;
     case "gameOver":
       return `${name(event.winner)} wins — ${winReasonTitle(event.reason)}!`;
   }

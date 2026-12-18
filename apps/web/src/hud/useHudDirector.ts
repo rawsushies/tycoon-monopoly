@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { GameEvent, GameState, PlayerId } from "@dd/engine";
 import { onBeatShown } from "../game/fx";
+import { cityStatsOf, metropolisTarget } from "../game/city";
 import { winReasonTitle } from "../game/labels";
 import { selectIdle, useGameStore } from "../game/store";
 import { useHudStore } from "./hudStore";
@@ -32,6 +33,7 @@ export function useHudDirector(): void {
   const lastTurnKey = useRef<string | null>(null);
   const prevThreats = useRef<Threat[] | null>(null);
   const matchRef = useRef<{ seed: number; round: number } | null>(null);
+  const metroWarned = useRef(new Set<string>());
 
   // New match (or Play again / fixture): wipe all HUD memory.
   useEffect(() => {
@@ -43,6 +45,7 @@ export function useHudDirector(): void {
       counters.current.clear();
       lastTurnKey.current = null;
       prevThreats.current = null;
+      metroWarned.current.clear();
     }
     matchRef.current = { seed: game.seed, round: game.round };
   }, [game]);
@@ -153,6 +156,26 @@ export function useHudDirector(): void {
       },
       actor.isBot ? (speed === "2x" ? 700 : 1100) : 1500,
     );
+  }, [game, idle]);
+
+  // Metropolis race: warn once when someone's city passes 80% of the target population.
+  useEffect(() => {
+    if (!game || !idle || game.phase.type === "gameOver") return;
+    const target = metropolisTarget(game);
+    if (!target || useGameStore.getState().speed === "skip") return;
+    for (const p of game.players) {
+      if (p.bankrupt || metroWarned.current.has(p.id)) continue;
+      const pop = cityStatsOf(game, p.id)?.population ?? 0;
+      if (pop < target * 0.8) continue;
+      metroWarned.current.add(p.id);
+      useHudStore.getState().showMoment(
+        p.isBot
+          ? { kind: "threat", title: "BOOMTOWN!", subtitle: `${p.name}'s city has ${pop} of ${target} residents!`, color: p.color }
+          : { kind: "threat", title: "ALMOST A METROPOLIS!", subtitle: `${pop} of ${target} residents. Keep building homes!`, color: p.color },
+        2600,
+      );
+      break;
+    }
   }, [game, idle]);
 
   // Monopoly threats: recompute whenever the board settles; announce new ones once.

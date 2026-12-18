@@ -56,6 +56,12 @@ export function GameOver() {
   const podiumOrder = [ranking[1], ranking[0], ranking[2]];
   const heights = { 0: "podium__step--1", 1: "podium__step--2", 2: "podium__step--3" } as const;
   const places = [2, 1, 3];
+  const bigCity =
+    game.players
+      .filter((p) => !p.bankrupt)
+      .map((p) => ({ name: p.isBot ? p.name : "You", population: cityStatsOf(game, p.id)?.population ?? -1 }))
+      .sort((a, b) => b.population - a.population)
+      .find((c) => c.population >= 0) ?? null;
 
   return (
     <div className="overlay overlay--win" data-testid="game-over">
@@ -106,15 +112,23 @@ export function GameOver() {
             <dt>Rounds</dt>
             <dd>{Math.min(game.round, game.balance.turnLimit)}</dd>
           </div>
-          <div>
-            <dt>Landmarks</dt>
-            <dd>{totalLandmarks(game)}</dd>
-            {winner && (
-              <small className="stats__note">
-                {winner.isBot ? winner.name : "You"} own{winner.isBot ? "s" : ""} {landmarksOwned(game, winner.id)}
-              </small>
-            )}
-          </div>
+          {bigCity ? (
+            <div>
+              <dt>Biggest city</dt>
+              <dd>{bigCity.population}</dd>
+              <small className="stats__note">residents · {bigCity.name}</small>
+            </div>
+          ) : (
+            <div>
+              <dt>Landmarks</dt>
+              <dd>{totalLandmarks(game)}</dd>
+              {winner && (
+                <small className="stats__note">
+                  {winner.isBot ? winner.name : "You"} own{winner.isBot ? "s" : ""} {landmarksOwned(game, winner.id)}
+                </small>
+              )}
+            </div>
+          )}
           <div>
             <dt>Biggest toll</dt>
             <dd>{toll ? formatMoney(toll.amount) : "—"}</dd>

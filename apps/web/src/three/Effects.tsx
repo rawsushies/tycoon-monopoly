@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Sprite, SpriteMaterial } from "three";
 import { ZONE_INFO } from "../game/city";
+import { useGameStore } from "../game/store";
 import type { Fx } from "../game/fx";
 import { PALETTE } from "./palette";
 import { makeLabelTexture, makeStampTexture, zoneBadgeTexture } from "./tileTexture";
@@ -19,6 +20,7 @@ function useAge(fx: Fx, onFrame: (t: number) => void) {
 /** "+12K" floating up from an earning parcel (city income). */
 function IncomeLabel({ fx }: { fx: Fx }) {
   const sprite = useRef<Sprite>(null);
+  const still = useGameStore((s) => s.reducedMotion);
   const texture = useMemo(() => makeLabelTexture(fx.label ?? "", "#1fa56c"), [fx.label]);
   useEffect(() => () => texture.dispose(), [texture]);
   useAge(fx, (t) => {
@@ -26,8 +28,9 @@ function IncomeLabel({ fx }: { fx: Fx }) {
     if (!s) return;
     s.visible = t > 0 && t < 1;
     const pop = Math.min(1, t / 0.15);
-    s.position.y = TILE_TOP + 0.75 + t * 0.7;
-    s.scale.set(0.9 * pop, 0.3 * pop, 1);
+    s.position.y = TILE_TOP + 0.75 + (still ? 0.3 : t * 0.7);
+    const k = still ? 1 : pop;
+    s.scale.set(0.9 * k, 0.3 * k, 1);
     (s.material as SpriteMaterial).opacity = t > 0.7 ? (1 - t) / 0.3 : 1;
   });
   return (
@@ -41,12 +44,13 @@ function IncomeLabel({ fx }: { fx: Fx }) {
 function ZonePop({ fx }: { fx: Fx }) {
   const sprite = useRef<Sprite>(null);
   const zone = fx.zone ?? "residential";
+  const still = useGameStore((s) => s.reducedMotion);
   const texture = useMemo(() => zoneBadgeTexture(zone), [zone]);
   useAge(fx, (t) => {
     const s = sprite.current;
     if (!s) return;
     s.visible = t < 1;
-    const bounce = Math.abs(Math.sin(t * Math.PI * 2.2)) * (1 - t);
+    const bounce = still ? 0.3 : Math.abs(Math.sin(t * Math.PI * 2.2)) * (1 - t);
     s.position.y = TILE_TOP + 0.9 + bounce * 0.4;
     const k = Math.min(1, t / 0.12) * (t > 0.8 ? (1 - t) * 5 : 1);
     s.scale.set(0.42 * k, 0.42 * k, 1);

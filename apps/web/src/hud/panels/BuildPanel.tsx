@@ -85,6 +85,7 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
           })}
         </div>
       )}
+      {needsZone && zone && <p className="zone-picker__hint">{ZONE_INFO[zone].label}: {ZONE_INFO[zone].effect}</p>}
       <div className="build-options">
         {options.map((o) => (
           <button

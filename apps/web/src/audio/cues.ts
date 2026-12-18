@@ -77,6 +77,9 @@ export function cuesForEvent(e: GameEvent): Cue[] {
       return [{ name: "gala" }];
     case "luckUsed":
       return [{ name: "luck" }];
+    case "cityIncome":
+      if (e.parcels.length === 0 || e.net === 0) return [];
+      return [{ name: e.net > 0 ? "coinGain" : "coinPay", amount: e.net }];
     case "playerBankrupt":
       return [{ name: "bankrupt" }];
     case "gameOver":
