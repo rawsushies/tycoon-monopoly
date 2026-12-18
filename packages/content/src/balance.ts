@@ -159,18 +159,17 @@ const CITY: CityConfig = {
  *   seat spread (pp)         1.4                   1.0                   0.8
  *   round-10 leader wins    61.8                  60.9                  64.4
  * Bot ladder (4p, 2000, rotated): hard vs 3 normal 34.5%. maxSteps 0.
- * (The all-maps table below predates the levy.)
- * All maps, final check 2026-12-18 (4000 games each, seed 1; win %; maxSteps 0 everywhere):
+ * All maps, final check 2026-12-18 with levy + mayor perks (4000 games each, seed 1; win %; maxSteps 0 everywhere):
  *   map / players     turns  bankr  group  line  metro  resort  limit  seat-spread  zone R/I %
- *   sunny-metro 2p      34   25.7   20.3  15.7   18.6   11.1    8.7    2.2        43/31
- *   sunny-metro 3p      53   11.9   24.2  14.7   18.1   12.6   18.5    1.4        45/28
- *   sunny-metro 4p      64   14.0   26.6  14.5   14.7   11.5   18.8    1.8        41/32
- *   harbor-bay 2p       35   24.9   14.8  17.9   22.4    9.2   10.8    1.9        45/26
- *   harbor-bay 3p       55   10.7   17.2  19.9   22.2    9.6   20.4    0.4        47/23
- *   harbor-bay 4p       66   13.3   18.1  21.1   17.4   10.5   19.6    1.8        45/25
- *   maple-hollow 2p     34   28.2   15.9  17.2   22.6    7.6    8.6    1.2        47/29
- *   maple-hollow 3p     53   12.3   20.7  18.7   22.1    8.8   17.5    0.7        48/28
- *   maple-hollow 4p     65   14.2   23.4  17.9   17.0    8.2   19.3    0.9        45/30
+ *   sunny-metro 2p      35   27.1   18.9  14.7   17.3   11.5   10.7    1.4        44/29
+ *   sunny-metro 3p      55   11.2   23.2  15.0   16.7   13.1   20.9    1.7        47/25
+ *   sunny-metro 4p      65   14.3   24.3  14.7   13.9   12.1   20.9    1.3        44/28
+ *   harbor-bay 2p       36   25.5   14.0  17.8   20.1    9.5   13.1    0.6        45/26
+ *   harbor-bay 3p       57   11.1   15.3  20.7   19.1    9.5   24.4    0.9        48/23
+ *   harbor-bay 4p       67   13.3   17.3  21.8   15.5   10.5   21.7    2.1        45/25
+ *   maple-hollow 2p     35   28.8   14.6  16.8   21.4    7.7   10.8    0.1        48/28
+ *   maple-hollow 3p     54   12.5   19.7  18.2   20.7    9.2   19.8    1.1        49/26
+ *   maple-hollow 4p     66.5 13.8   21.4  17.9   17.7    8.3   21.0    1.0        46/29
  */
 export const defaultBalance: BalanceConfig = {
   startingCash: 1_500_000,

@@ -25,6 +25,6 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - NOTE: never `git commit -a` while an agent is editing (swept web WIP into 8439ee6)
 - [x] E12 PR #3 description updated 16:00 WIB (refresh test counts at FINAL)
 - [x] E13 leader levy 0.5 shipped (4p r10-leader 64.4%); artifact v 1797597141-7bf0. (usage-limit pause 16:05–19:25 WIB)
-- [ ] E14 (running 19:35 WIB, opus, engine+web): mayor perks. If WIP is broken at FINAL, `git stash` it rather than commit.
+- [x] E14 mayor perks shipped (artifact v 1797597675-b9d7); all-maps 4000-game table refreshed in balance.ts header (20:00 WIB)
 - [ ] FINAL (by ~03:00 WIB): full CI set, 4000-game report in balance.ts, artifact, PR #3 ready-for-review + summary; ask user before merging to main (Pages). Delete trigger trig_01BvszKGEt3siAdyUNQHTiow.
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
