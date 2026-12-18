@@ -1,9 +1,12 @@
 # 🎲 Dice Dynasty
 
-A cute, chibi-3D board-game tycoon for the browser. Roll the dice, buy cities, build them up to landmarks,
-charge sky-high tolls, take over your rivals' streets — and win by bankruptcy, monopoly, or net worth.
+**City Tycoon** — a cute, chibi-3D dice-and-city-building strategy game for the browser. Roll around the
+board, buy parcels and zone them residential, commercial, industrial or civic, grow districts into hubs and
+landmarks, earn city income every turn, charge rent, take over rivals' lots — and win by bankruptcy, district or
+street control, resorts, a 300-resident metropolis, or net worth at the round limit. Play against
+personality-driven bots (Mayor, Merchant, Industrialist, Shark) on two original maps.
 
-> Status: **Phase 1** — single-player vs bots. See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap and
+> Status: **City Tycoon (Phase C)** — single-player vs bots, save & resume. See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap and
 > [`docs/RULES.md`](docs/RULES.md) for the exact rules.
 
 ## Quick start
