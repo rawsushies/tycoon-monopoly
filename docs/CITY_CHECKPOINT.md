@@ -26,5 +26,5 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - [x] E12 PR #3 description updated 16:00 WIB (refresh test counts at FINAL)
 - [x] E13 leader levy 0.5 shipped (4p r10-leader 64.4%); artifact v 1797597141-7bf0. (usage-limit pause 16:05–19:25 WIB)
 - [x] E14 mayor perks shipped (artifact v 1797597675-b9d7); all-maps 4000-game table refreshed in balance.ts header (20:00 WIB)
-- [ ] FINAL (by ~03:00 WIB): full CI set, 4000-game report in balance.ts, artifact, PR #3 ready-for-review + summary; ask user before merging to main (Pages). Delete trigger trig_01BvszKGEt3siAdyUNQHTiow.
+- [x] FINAL done 20:15 WIB: typecheck, lint, test 403, build, e2e 12, sim maxSteps 0; PR #3 description refreshed; artifact v 1797597675-b9d7 current; trigger deleted. Merge to main (Pages) awaits the user.
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
