@@ -54,6 +54,8 @@ export function describeEvent(event: GameEvent, state: GameState): string | null
       return null;
     case "luckUsed":
       return `${name(event.playerId)} used a luck charge (${event.bias}) — ${event.remaining} left`;
+    case "rezoned":
+      return `${name(event.playerId)} rezoned ${tile(event.tile)} to ${ZONE_INFO[event.to].label} for ${formatMoney(event.cost)}`;
     case "zoned":
       return `${name(event.playerId)} zoned ${tile(event.tile)} ${ZONE_INFO[event.zone].label}`;
     case "cityIncome":
