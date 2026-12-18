@@ -16,6 +16,7 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - [x] E5 done (artifact v 1797577940-da4f): web(opus) = Metro visual quality, city audio, phone perf tier, a11y; rules(sonnet) = small tenant relief for 3/4p leader-wins, final balance table
 - [x] E6 done (artifact v 1797578432-3bc7); README/PLAN updated: web = save/resume, game-over chart, bot personality bubbles; reviewer(sonnet) = engine/bots bug hunt + city fuzz test
 - [x] E7 done (artifact v 1797579889-441f): web = how-to-play screen, zone advisor deltas, QA sweep both maps + phone landscape
-- [ ] E8 (running 14:46 WIB, sonnet): left player-card column off-screen/gaps bug (r7-harbor-bay-mid.png), spectator banner after human bust
+- [x] E8 done (artifact v 1797580373-9dd4): left player-card column off-screen/gaps bug (r7-harbor-bay-mid.png), spectator banner after human bust
+- [ ] E9 (running 14:55 WIB): web = 3D city-event visuals (cards, takeover, bust, metropolis beacon, hub monument); content(sonnet) = 3rd map maple-hollow
 - [ ] FINAL (by ~03:00 WIB): full CI set, 4000-game report in balance.ts, artifact, PR #3 ready-for-review + summary; ask user before merging to main (Pages). Delete trigger trig_01BvszKGEt3siAdyUNQHTiow.
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips
