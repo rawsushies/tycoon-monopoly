@@ -22,12 +22,46 @@ export type Tier = 0 | 1 | 2;
 interface QualityStore {
   tier: Tier;
   setTier: (tier: Tier) => void;
+  /** Lowest render DPR the adaptive scaler may use (1.5 normally; 1.25 on very slow devices). */
+  dprFloor: number;
+  setDprFloor: (floor: number) => void;
 }
+
+export const DPR_FLOOR = 1.5;
+/** Never go softer than this: below it the tile labels stop being readable on phones. */
+export const DPR_FLOOR_SLOW = 1.25;
 
 export const useQuality = create<QualityStore>()((set) => ({
   tier: LOW_FX ? 0 : 2,
   setTier: (tier) => set({ tier: LOW_FX ? 0 : tier }),
+  dprFloor: DPR_FLOOR,
+  setDprFloor: (dprFloor) => set({ dprFloor }),
 }));
+
+/** Frame-time probe window: skip the first second (shader compiles), then sample this long. */
+export const PROBE_SKIP_S = 1.2;
+export const PROBE_SAMPLE_S = 3;
+
+export interface ProbeVerdict {
+  /** Tier to drop to (never raises), or null to keep. */
+  tier: Tier | null;
+  /** New DPR floor, or null to keep. */
+  dprFloor: number | null;
+  /** Median frame time (ms) the verdict was based on. */
+  medianMs: number;
+}
+
+/**
+ * Early auto-quality: from the first seconds of frame times decide whether to shed effects
+ * before the PerformanceMonitor would. ≤ 20 ms (≈ 50 fps) keeps everything; up to 30 ms drops
+ * to tier 1 (fewer traffic agents, no smog haze, no outlines); slower also lets DPR fall to 1.25.
+ */
+export function probeVerdict(frameMs: readonly number[], current: Tier): ProbeVerdict {
+  const sorted = frameMs.filter((x) => Number.isFinite(x) && x > 0 && x < 250).sort((a, b) => a - b);
+  const medianMs = sorted.length ? (sorted[Math.floor(sorted.length / 2)] ?? 0) : 0;
+  if (sorted.length < 20 || current === 0 || medianMs <= 20) return { tier: null, dprFloor: null, medianMs };
+  return { tier: current > 1 ? 1 : null, dprFloor: medianMs > 30 ? DPR_FLOOR_SLOW : null, medianMs };
+}
 
 /** Ambient animation settings derived from quality + prefers-reduced-motion. */
 export function useAmbient(): { tier: Tier; motion: boolean; pace: number } {

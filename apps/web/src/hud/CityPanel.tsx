@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameState } from "@dd/engine";
 import { MoodIcon, PopIcon, ZoneIcon } from "../components/ZoneIcon";
 import { cityStatsOf, metropolisTarget, ZONE_INFO, ZONES } from "../game/city";
 import { formatDelta, formatMoney } from "../game/format";
+import { onBeatShown } from "../game/fx";
 import { useGameStore } from "../game/store";
 import { useMediaQuery } from "./lib/useMediaQuery";
 
@@ -13,6 +14,37 @@ function demandText(population: number, jobs: number): string {
   if (ratio < 0.8) return "Shops need more residents";
   if (ratio > 1.25) return "Residents want more jobs";
   return "Jobs and homes in balance";
+}
+
+/** Screen readers hear the city-income summary at most this often (every turn would be noisy). */
+export const INCOME_ANNOUNCE_GAP_MS = 12_000;
+
+/** Short spoken summary of a city-income settlement. Pure: exported for tests. */
+export function incomeAnnouncement(e: { net: number; population: number; happiness: number; grant?: number }): string {
+  const grant = (e.grant ?? 0) > 0 ? `, council grant ${formatMoney(e.grant ?? 0)}` : "";
+  return `Your city earned ${formatDelta(e.net)} this turn. Population ${e.population}, happiness ${Math.round(e.happiness)}${grant}.`;
+}
+
+/** Polite, throttled live region for the human's own city income. */
+function IncomeAnnouncer({ playerId }: { playerId: string }) {
+  const [text, setText] = useState("");
+  const last = useRef(-Infinity);
+  useEffect(
+    () =>
+      onBeatShown((e) => {
+        if (e.type !== "cityIncome" || e.playerId !== playerId) return;
+        const now = performance.now();
+        if (now - last.current < INCOME_ANNOUNCE_GAP_MS) return;
+        last.current = now;
+        setText(incomeAnnouncement(e));
+      }),
+    [playerId],
+  );
+  return (
+    <p className="sr-only" role="status" aria-live="polite" data-testid="city-income-live">
+      {text}
+    </p>
+  );
 }
 
 /** The human's city at a glance: metropolis progress, mood, demand, zones and districts. */
@@ -38,6 +70,7 @@ export function CityPanel() {
 
   return (
     <section className={`city-panel${expanded ? " is-open" : ""}`} aria-label="Your city" data-testid="city-panel">
+      <IncomeAnnouncer playerId={me.id} />
       <button type="button" className="city-panel__head" onClick={() => setOpen(!expanded)} aria-expanded={expanded} data-testid="city-panel-toggle">
         <span className="city-panel__title">Your city</span>
         <span className="city-panel__pop">

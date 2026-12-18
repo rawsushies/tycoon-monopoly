@@ -3,7 +3,11 @@ import type { GameEvent } from "@dd/engine";
 import type { Beat } from "../game/view";
 import {
   audibleAt,
+  chimeNotes,
   coinCount,
+  crossedMilestones,
+  makeGate,
+  newDistrictCues,
   consumedBeats,
   cuesForBeat,
   cuesForEvent,
@@ -45,6 +49,38 @@ describe("event -> cue mapping", () => {
     expect(ev({ type: "turnEnded", playerId: "p0" })).toEqual([]);
     expect(ev({ type: "cashChanged", playerId: "p0", delta: 0, reason: "x" })).toEqual([]);
     expect(ev({ type: "cashChanged", playerId: "p0", delta: -50, reason: "x" })).toEqual(["coinPay"]);
+  });
+
+  it("maps city events to their own cues", () => {
+    expect(cuesForEvent({ type: "zoned", playerId: "p0", tile: 1, zone: "industrial" })).toEqual([{ name: "zone", zone: "industrial" }]);
+    expect(cuesForEvent({ type: "rezoned", playerId: "p0", tile: 1, from: "industrial", to: "civic", cost: 1 })).toEqual([{ name: "rezone", zone: "civic" }]);
+    const income: Extract<GameEvent, { type: "cityIncome" }> = { type: "cityIncome", playerId: "p0", gross: 9, upkeep: 1, net: 50_000, population: 1, happiness: 50, parcels: [{ tile: 1, income: 9 }] };
+    expect(ev(income)).toEqual(["cityIncome"]);
+    expect(ev({ ...income, net: -5, grant: 1000 })).toEqual(["coinPay", "grant"]);
+    expect(ev({ ...income, parcels: [], net: 0 })).toEqual([]);
+    const card = (effect: Extract<GameEvent, { type: "fortuneDrawn" }>["card"]["effect"]): GameEvent => ({ type: "fortuneDrawn", playerId: "p0", card: { id: "x", title: "x", text: "x", effect } });
+    expect(ev(card({ type: "smogFine", perUnit: 1 }))).toEqual(["fortune", "smog"]);
+    expect(ev(card({ type: "festival", perUnit: 1 }))).toEqual(["fortune", "festival"]);
+    expect(ev(card({ type: "cityBoom", multiplier: 2 }))).toEqual(["fortune", "boom"]);
+    expect(ev({ type: "gameOver", winner: "p0", reason: "metropolis" })).toEqual(["metroWin"]);
+    expect(isBigMoment({ name: "metroWin" })).toBe(true);
+  });
+
+  it("city income chime scales, and is rate-limited", () => {
+    expect(chimeNotes(1_000)).toBe(1);
+    expect(chimeNotes(1_000_000)).toBeGreaterThan(chimeNotes(10_000));
+    expect(chimeNotes(1e12)).toBe(5);
+    const gate = makeGate(900);
+    expect([gate(0), gate(100), gate(899), gate(900), gate(1000)]).toEqual([true, false, false, true, false]);
+  });
+
+  it("metropolis milestones and district completions fire once", () => {
+    expect(crossedMilestones(0.5, 0.8)).toEqual([0.75]);
+    expect(crossedMilestones(0.7, 0.95)).toEqual([0.75, 0.9]);
+    expect(crossedMilestones(0.8, 0.85)).toEqual([]);
+    expect(newDistrictCues(new Set(), new Set(["a:p0"]))).toEqual([{ name: "district" }]);
+    expect(newDistrictCues(new Set(["a:p0"]), new Set(["a:p0", "a:p0:civic"]))).toEqual([{ name: "hub" }]);
+    expect(newDistrictCues(new Set(["a:p0"]), new Set(["a:p0"]))).toEqual([]);
   });
 
   it("hops rise along a walk and reset on events/teleports", () => {
@@ -169,6 +205,9 @@ describe("synth with Web Audio absent", () => {
     expect(() => {
       playCue({ name: "dice", doubles: true });
       playCue({ name: "victory" });
+      for (const name of ["zone", "rezone", "cityIncome", "grant", "smog", "festival", "boom", "district", "hub", "metroNear", "metroWin"] as const) {
+        playCue({ name, zone: "commercial", amount: 50_000 });
+      }
       playUi("click");
     }).not.toThrow();
     const j = jitter(0.1, () => 1);

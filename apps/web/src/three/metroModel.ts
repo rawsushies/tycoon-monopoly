@@ -128,3 +128,26 @@ export function metroState(slots: MetroSlot[], players: MetroPlayer[], target: n
   const progress = best && target ? Math.min(1, best.population / target) : 0;
   return { fill, blocks, tower: { progress, color: best?.color ?? null } };
 }
+
+export type MetroRoof = "dome" | "gable" | "flat";
+export type MetroProp = "tank" | "garden" | "antenna" | null;
+
+export interface MetroStyle {
+  roof: MetroRoof;
+  prop: MetroProp;
+  /** Tall blocks step back: a narrower upper tier sits on a wider base. */
+  setback: boolean;
+}
+
+/**
+ * Stable chibi silhouette for a lot: low shops get pitched or domed roofs, tall blocks step
+ * back, flat roofs carry a water tank, a roof garden or an antenna. Pure, keyed off the slot.
+ */
+export function metroStyle(slot: MetroSlot): MetroStyle {
+  const a = hash01(Math.round(slot.x * 1000) * 31 + Math.round(slot.z * 1000) * 17);
+  const b = hash01(Math.round(slot.x * 1000) * 7 - Math.round(slot.z * 1000) * 13);
+  const tall = slot.h > 0.9;
+  const roof: MetroRoof = tall ? (a < 0.55 ? "flat" : a < 0.8 ? "dome" : "gable") : a < 0.4 ? "gable" : a < 0.7 ? "dome" : "flat";
+  const prop: MetroProp = roof === "flat" ? (b < 0.4 ? "tank" : b < 0.75 ? "garden" : "antenna") : tall && b < 0.5 ? "antenna" : null;
+  return { roof, prop, setback: tall };
+}

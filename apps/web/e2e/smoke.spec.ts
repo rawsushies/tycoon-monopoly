@@ -11,6 +11,8 @@ interface DebugSnapshot {
 
 const snapshot = (page: Page) => page.evaluate(() => (window.__dd ? window.__dd() : null)) as Promise<DebugSnapshot | null>;
 
+let zoneKeysChecked = false;
+
 /** Answer whatever the human is being asked, preferring cheap / safe choices. */
 async function playHumanStep(page: Page): Promise<void> {
   const tryClick = async (testId: string) => {
@@ -25,6 +27,20 @@ async function playHumanStep(page: Page): Promise<void> {
   };
   if (await tryClick("roll-button")) return;
   // City mode: an unzoned parcel asks for a zone first (one is pre-selected; pick homes explicitly).
+  // The first time, check the picker is a real radio group: arrows move both choice and focus.
+  if (!zoneKeysChecked && (await page.getByTestId("zone-residential").isVisible().catch(() => false))) {
+    const radios = page.locator('.zone-picker [role="radio"]:enabled');
+    const on = page.locator('.zone-picker [role="radio"][aria-checked="true"]');
+    if ((await radios.count()) > 1 && (await on.count()) === 1) {
+      zoneKeysChecked = true;
+      const before = await on.getAttribute("data-testid");
+      await on.focus();
+      await page.keyboard.press("ArrowRight");
+      const after = await on.getAttribute("data-testid");
+      expect(after).not.toBe(before);
+      await expect(page.getByTestId(after!)).toBeFocused();
+    }
+  }
   await tryClick("zone-residential");
   if (await tryClick("build-level-0")) return;
   if (await tryClick("skip-button")) return;

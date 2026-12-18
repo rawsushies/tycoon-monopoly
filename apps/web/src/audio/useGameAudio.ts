@@ -1,6 +1,22 @@
 import { useEffect } from "react";
 import { useGameStore } from "../game/store";
-import { audibleAt, consumedBeats, cuesForBeat, intensityForRound, isBigMoment, newWalk } from "./cues";
+import type { GameState } from "@dd/engine";
+import type { BoardView } from "../game/view";
+import { cityStatsOf, metropolisTarget } from "../game/city";
+import { ownedDistricts } from "../three/Districts";
+import {
+  INCOME_CHIME_GAP_MS,
+  audibleAt,
+  consumedBeats,
+  crossedMilestones,
+  cuesForBeat,
+  intensityForRound,
+  isBigMoment,
+  makeGate,
+  newDistrictCues,
+  newWalk,
+  type Cue,
+} from "./cues";
 import { duckUnderMoment, setMusicIntensity, startMusic, stopMusic } from "./music";
 import { playCue, playUi } from "./sfx";
 import { getSettings, subscribeSettings } from "./settings";
@@ -41,6 +57,32 @@ export function useGameAudio(): void {
       else stopMusic();
       setMusicIntensity(intensityForRound(round, turnLimit));
     };
+    const incomeGate = makeGate(INCOME_CHIME_GAP_MS);
+    // City milestones are read off the shown board (not events): districts, hubs, metropolis.
+    let districtKeys = new Set<string>();
+    let metroProgress = 0;
+    const cityMilestones = (game: GameState, view: BoardView, baseline: boolean): Cue[] => {
+      if (!game.balance.city) return [];
+      const keys = new Set<string>();
+      for (const d of ownedDistricts(game, view.properties)) {
+        keys.add(`${d.id}:${d.owner}`);
+        if (d.hub) keys.add(`${d.id}:${d.owner}:${d.hub}`);
+      }
+      const target = metropolisTarget(game);
+      let progress = 0;
+      if (target) {
+        const shown: GameState = { ...game, properties: view.properties };
+        for (const p of game.players) {
+          if (view.bankrupt[p.id] ?? p.bankrupt) continue;
+          progress = Math.max(progress, (cityStatsOf(shown, p.id)?.population ?? 0) / target);
+        }
+      }
+      const out: Cue[] = baseline ? [] : [...newDistrictCues(districtKeys, keys)];
+      if (!baseline && crossedMilestones(metroProgress, progress).length > 0 && progress < 1) out.push({ name: "metroNear" });
+      districtKeys = keys;
+      metroProgress = progress;
+      return out;
+    };
     const s0 = useGameStore.getState();
     syncMusic(s0.screen, s0.game?.round ?? 1, s0.game?.balance.turnLimit ?? 0);
 
@@ -48,7 +90,16 @@ export function useGameAudio(): void {
       if (s.screen !== prev.screen || s.game?.round !== prev.game?.round) {
         syncMusic(s.screen, s.game?.round ?? 1, s.game?.balance.turnLimit ?? 0);
       }
+      let extra: Cue[] = [];
+      if (s.game && s.view && s.view !== prev.view) {
+        const fresh = !prev.game || !prev.view || s.screen !== prev.screen || s.game.round < prev.game.round;
+        extra = cityMilestones(s.game, s.view, fresh);
+      }
       const beats = consumedBeats(prev, s);
+      if (extra.length > 0 && isReady()) {
+        extra.forEach((cue, i) => playCue(cue, 0.25 + i * 0.4));
+        duckUnderMoment(duckSeconds(s.speed));
+      }
       if (beats.length === 0 || !isReady()) {
         if (beats.length > 0) beats.forEach((b) => cuesForBeat(b, walk)); // keep walk state coherent
         return;
@@ -58,6 +109,7 @@ export function useGameAudio(): void {
       for (const beat of beats) {
         for (const cue of cuesForBeat(beat, walk)) {
           if (!audibleAt(cue, s.speed)) continue;
+          if (cue.name === "cityIncome" && !incomeGate(performance.now())) continue;
           playCue(cue, slot * (s.speed === "skip" ? STAGGER_S * 3 : STAGGER_S));
           if (isBigMoment(cue)) duck = true;
           slot++;

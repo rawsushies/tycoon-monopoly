@@ -10,7 +10,7 @@ import { chimneyTops, ZONE_SCALE } from "./ZoneBuildings";
  * - smoke puffs rising from every chimney,
  * - a lazy smog haze over industrial clusters (bigger where works sit side by side),
  * - happy twinkles drifting up around civic parcels and the homes next to them.
- * Off in LOW_FX (tier 0); slow and calm under reduced motion.
+ * Off in LOW_FX (tier 0); the smog haze (transparent overdraw) needs tier 2. Slow and calm under reduced motion.
  */
 
 const PUFFS_PER_CHIMNEY = 3;
@@ -158,7 +158,7 @@ export function CityLife({ tiles }: { tiles: TileModel[] }) {
   return (
     <group>
       <instancedMesh ref={puffs} args={[puffGeo, puffMat, MAX_PUFFS]} frustumCulled={false} raycast={() => null} visible={puffCount > 0} />
-      <instancedMesh ref={haze} args={[smogGeo, smogMat, MAX_SMOG * 2]} frustumCulled={false} raycast={() => null} visible={smog.length > 0} renderOrder={2} />
+      <instancedMesh ref={haze} args={[smogGeo, smogMat, MAX_SMOG * 2]} frustumCulled={false} raycast={() => null} visible={tier >= 2 && smog.length > 0} renderOrder={2} />
       <instancedMesh ref={stars} args={[twinkleGeo, twinkleMat, MAX_TWINKLES]} frustumCulled={false} raycast={() => null} visible={twinkleSlots > 0} />
     </group>
   );

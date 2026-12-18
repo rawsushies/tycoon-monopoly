@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { metroSlots, metroState } from "./metroModel";
+import { metroSlots, metroState, metroStyle } from "./metroModel";
 
 const slots = metroSlots();
 const p = (id: string, color: string, population: number) => ({ id, color, population });
@@ -31,5 +31,15 @@ describe("metro centre", () => {
     expect(red).toBeGreaterThan(blue);
     expect(s.tower).toEqual({ progress: 0.8, color: "#f00" });
     expect(metroState(slots, [p("a", "#f00", 900)], 300).tower.progress).toBe(1);
+  });
+});
+
+describe("metro block styles", () => {
+  it("are stable and varied", () => {
+    const styles = slots.map((s) => metroStyle(s));
+    expect(slots.map((s) => metroStyle(s))).toEqual(styles);
+    expect(new Set(styles.map((s) => s.roof)).size).toBe(3);
+    expect(new Set(styles.map((s) => s.prop)).size).toBe(4);
+    for (const st of styles) if (st.roof !== "flat") expect(st.prop === null || st.prop === "antenna").toBe(true);
   });
 });

@@ -508,3 +508,22 @@
     animation: none;
   }
 }
+
+/* Accessibility: a high-contrast, two-tone focus ring on the city UI (the global sky ring
+   disappears on the pastel zone cards), and zone glyphs beside upcoming tile steps. */
+.zone-card:focus-visible,
+.rezone__toggle:focus-visible,
+.city-panel__head:focus-visible,
+.upnext__tile:focus-visible {
+  outline: 3px solid var(--ink, #3b2a5c);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #fff;
+}
+.upnext__steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.upnext__steps .zone-icon {
+  opacity: 0.85;
+}

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import type { GameState } from "@dd/engine";
+import { ZoneIcon } from "../components/ZoneIcon";
+import { ZONE_INFO } from "../game/city";
 import { formatMoney } from "../game/format";
 import { useGameStore } from "../game/store";
 import { upcomingTiles } from "./lib/upcoming";
@@ -38,16 +40,21 @@ export function UpcomingStrip() {
         )}
       </p>
       <ol className="upnext__list">
-        {tiles.map((t) => (
+        {tiles.map((t) => {
+          const zone = shown?.properties[t.index]?.zone;
+          return (
           <li key={t.index}>
             <button
               type="button"
               className={`upnext__tile upnext__tile--${t.relation}`}
               style={{ ["--accent" as string]: t.accent ?? "#d9cdf0", ["--owner" as string]: t.ownerColor ?? "transparent" }}
               onClick={() => inspect(t.index)}
-              aria-label={`${t.steps} step${t.steps > 1 ? "s" : ""} ahead: ${t.name}${t.toll !== null ? `, toll ${formatMoney(t.toll)}` : ""}`}
+              aria-label={`${t.steps} step${t.steps > 1 ? "s" : ""} ahead: ${t.name}${zone ? `, ${ZONE_INFO[zone].label}` : ""}${t.toll !== null ? `, toll ${formatMoney(t.toll)}` : ""}`}
             >
-              <span className="upnext__steps">+{t.steps}</span>
+              <span className="upnext__steps">
+                +{t.steps}
+                {zone && <ZoneIcon zone={zone} size={11} />}
+              </span>
               <span className="upnext__name">{t.name}</span>
               <span className="upnext__info">
                 {t.ownerInitial && (
@@ -59,7 +66,8 @@ export function UpcomingStrip() {
               </span>
             </button>
           </li>
-        ))}
+          );
+        })}
       </ol>
     </section>
   );

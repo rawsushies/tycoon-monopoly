@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import type { Action, GameState, Phase, PlayerId, TileIndex, Zone } from "@dd/engine";
 import { ZoneIcon } from "../../components/ZoneIcon";
 import { adjacentParcels, cityStatsOf, parcelIncome, ZONE_INFO, ZONES } from "../../game/city";
@@ -43,6 +43,23 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
   const rezoneFee = rezones.length > 0 ? rezoneCost(game, phase.tile) : null;
   const [rezoneOpen, setRezoneOpen] = useState(false);
 
+  const zoneAvailable = (z: Zone) => legal.some((a) => a.type === "build" && a.zone === z);
+  /** Radio-group keys: arrows (wrapping) and Home/End move and select among available zones. */
+  const onZoneKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const avail = ZONES.filter(zoneAvailable);
+    if (avail.length === 0) return;
+    const at = zone ? avail.indexOf(zone) : -1;
+    let next: Zone | undefined;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = avail[(at + 1) % avail.length];
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = avail[(at - 1 + avail.length) % avail.length];
+    else if (e.key === "Home") next = avail[0];
+    else if (e.key === "End") next = avail[avail.length - 1];
+    if (!next) return;
+    e.preventDefault();
+    setPicked(next);
+    e.currentTarget.querySelector<HTMLButtonElement>(`[data-testid="zone-${next}"]`)?.focus();
+  };
+
   const options = [];
   for (let level = phase.minLevel; level <= phase.maxLevel; level++) {
     const action = findLegal(legal, "build", (a) => a.level === level && (!needsZone || a.zone === zone));
@@ -63,16 +80,20 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
         ?
       </p>
       {needsZone && (
-        <div className="zone-picker" role="radiogroup" aria-label="Choose a zone">
+        <div className="zone-picker" role="radiogroup" aria-label="Choose a zone" onKeyDown={onZoneKey}>
           {ZONES.map((z) => {
             const info = ZONE_INFO[z];
-            const available = legal.some((a) => a.type === "build" && a.zone === z);
+            const available = zoneAvailable(z);
+            // Roving tab stop: Tab lands on the checked zone, arrows move within the group.
+            const tabStop = zone ? zone === z : z === ZONES.find(zoneAvailable);
             return (
               <button
                 key={z}
                 type="button"
                 role="radio"
                 aria-checked={zone === z}
+                aria-describedby={suggested === z ? "zone-tip" : undefined}
+                tabIndex={tabStop ? 0 : -1}
                 disabled={!available}
                 className={`zone-card zone-card--${z}${zone === z ? " is-on" : ""}`}
                 style={{ ["--zc" as string]: info.color, ["--zi" as string]: info.ink }}
@@ -82,7 +103,11 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
                 <ZoneIcon zone={z} size={26} />
                 <span className="zone-card__name">{info.label}</span>
                 <span className="zone-card__effect">{info.effect}</span>
-                {suggested === z && <span className="zone-card__tag">Tip</span>}
+                {suggested === z && (
+                  <span className="zone-card__tag" id="zone-tip">
+                    Tip<span className="sr-only">: suggested for this parcel</span>
+                  </span>
+                )}
               </button>
             );
           })}

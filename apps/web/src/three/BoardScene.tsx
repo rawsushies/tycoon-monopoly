@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import type { GameState } from "@dd/engine";
@@ -10,7 +10,7 @@ import { CameraRig } from "./CameraRig";
 import { Dice } from "./Dice";
 import { Effects } from "./Effects";
 import { Atmosphere } from "./Atmosphere";
-import { LOW_FX, duskFor, morningFor, useQuality } from "./quality";
+import { DPR_FLOOR, LOW_FX, PROBE_SAMPLE_S, PROBE_SKIP_S, duskFor, morningFor, probeVerdict, useQuality } from "./quality";
 import { Scenery } from "./Scenery";
 import { OwnerGlowPulse, Tile, TileBases, TILE_TOP } from "./Tile";
 import { Celebrations } from "./Celebrations";
@@ -138,10 +138,42 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
 }
 
 /** Render-resolution range. Below ~1.5x the board turns soft on high-density phone screens. */
-const MIN_DPR = 1.5;
 const MAX_DPR = 2;
-const clampDpr = (want: number) =>
-  Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.max(MIN_DPR, Math.round(want * 4) / 4));
+const clampDpr = (want: number, floor = useQuality.getState().dprFloor) =>
+  Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.max(floor, Math.round(want * 4) / 4));
+
+/**
+ * Measures frame time for the first seconds (with requestAnimationFrame, outside the render
+ * loop, so no state is set from useFrame) and sheds effects early on slow devices such as
+ * phones, instead of stuttering until the PerformanceMonitor catches up. Runs once per mount.
+ */
+function useQualityProbe(enabled: boolean, onDpr: (dpr: number) => void) {
+  useEffect(() => {
+    if (!enabled) return;
+    const samples: number[] = [];
+    let start = -1;
+    let last = -1;
+    let raf = 0;
+    const step = (now: number) => {
+      if (start < 0) start = now;
+      const t = (now - start) / 1000;
+      if (last >= 0 && t >= PROBE_SKIP_S && !document.hidden) samples.push(now - last);
+      last = now;
+      if (t < PROBE_SKIP_S + PROBE_SAMPLE_S) {
+        raf = requestAnimationFrame(step);
+        return;
+      }
+      const q = useQuality.getState();
+      const v = probeVerdict(samples, q.tier);
+      if (v.dprFloor !== null) q.setDprFloor(v.dprFloor);
+      if (v.tier !== null) q.setTier(v.tier);
+      if (v.tier !== null || v.dprFloor !== null) onDpr(clampDpr(v.dprFloor ?? DPR_FLOOR, v.dprFloor ?? DPR_FLOOR));
+      if (import.meta.env.DEV) console.info(`[quality] probe median ${v.medianMs.toFixed(1)} ms, tier ${useQuality.getState().tier}`);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [enabled, onDpr]);
+}
 
 /** The lazily-loaded 3D board. */
 export default function BoardScene() {
@@ -151,6 +183,7 @@ export default function BoardScene() {
   const setTier = useQuality((s) => s.setTier);
   const tier = useQuality((s) => s.tier);
   const [dpr, setDpr] = useState(() => (LOW_FX ? 1 : Math.min(MAX_DPR, window.devicePixelRatio || 1)));
+  useQualityProbe(!LOW_FX && !!game, setDpr);
   if (!game) return null;
   const dusk = duskFor(round, limit);
   return (
@@ -172,12 +205,15 @@ export default function BoardScene() {
         <PerformanceMonitor
           bounds={(refresh) => (refresh > 90 ? [50, 80] : [42, 58])}
           flipflops={3}
-          onChange={({ factor }) => setDpr(clampDpr(MIN_DPR + (MAX_DPR - MIN_DPR) * factor))}
+          onChange={({ factor }) => {
+            const floor = useQuality.getState().dprFloor;
+            setDpr(clampDpr(floor + (MAX_DPR - floor) * factor));
+          }}
           onFallback={() => {
             // Shed effects (outlines, extras, shadows), not sharpness: a 1x canvas on a ~2.5x
             // phone screen looks visibly blurry.
             setTier(1);
-            setDpr(clampDpr(MIN_DPR));
+            setDpr(clampDpr(useQuality.getState().dprFloor));
           }}
         />
       )}
