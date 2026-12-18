@@ -1,9 +1,10 @@
-import { fortuneDeck } from "@dd/content";
+import { defaultBalance, fortuneDeck, maps } from "@dd/content";
 import { testBalance, testMap } from "@dd/content/testing";
 import type { Action, BalanceConfig, BotLevel, CityConfig, GameState, Zone } from "@dd/engine";
 import { applyAction, createGame, getLegalActions } from "@dd/engine";
 import { describe, expect, it } from "vitest";
 import { PERSONALITIES, cityStats, personalityOf } from "./city";
+import { tollFor } from "./analysis";
 import { chooseAction, makeRng } from "./index";
 
 /** Local city config (testBalance stays frozen). */
@@ -211,5 +212,49 @@ describe("city mode bots", () => {
       if (!res.ok) throw new Error(res.error);
       state = res.state;
     }
+  });
+});
+
+describe("bots on every map (default balance)", () => {
+  it.each(maps.map((m) => [m.id, m] as const))("%s: full games stay legal and finish", (_id, map) => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const players = 2 + (seed % 3);
+      let s = createGame({
+        seed,
+        map,
+        balance: defaultBalance,
+        fortuneDeck,
+        players: Array.from({ length: players }, (_, i) => ({
+          id: `p${i}`, name: `P${i}`, color: "#000", isBot: true, botLevel: (["easy", "normal", "hard"] as const)[(i + seed) % 3],
+        })),
+      });
+      const rng = makeRng(seed);
+      let steps = 0;
+      while (!s.winner && steps++ < 5_000) {
+        const legal = getLegalActions(s);
+        const p = s.players[s.current]!;
+        const a = chooseAction(s, legal, { level: p.botLevel ?? "normal", rng });
+        expect(legal).toContainEqual(a);
+        const r = applyAction(s, a);
+        if (!r.ok) throw new Error(r.error);
+        s = r.state;
+      }
+      expect(s.winner).not.toBeNull();
+    }
+  });
+});
+
+describe("bot toll estimate mirrors tenant relief", () => {
+  it("halves the toll the poorest pays the richest at rate 0.5", () => {
+    const base = newGame(1, 2);
+    const tile = [...testMap.tiles.keys()].find((i) => testMap.tiles[i]!.kind === "city")!;
+    const mk = (rate: number): GameState => ({
+      ...base,
+      balance: { ...base.balance, city: { ...city, tenantReliefRate: rate } },
+      players: base.players.map((p, i) => ({ ...p, cash: i === 0 ? 500_000 : 3_000_000 })),
+      properties: { [tile]: { owner: "p1", level: 1, value: 200_000, zone: "residential" } },
+    });
+    expect(tollFor(mk(0.5), tile, "p0")).toBe(Math.round(tollFor(mk(0), tile, "p0") * 0.5));
+    expect(tollFor(mk(0), tile, "p0")).toBeGreaterThan(0);
   });
 });

@@ -26,6 +26,9 @@ const CITY: CityConfig = {
   rezoneCostRate: 0.25,
   // Civic services: each own civic parcel doubles (× 1 + 1.0) the income of the district's other parcels.
   civicDistrictBonus: 1.0,
+  // Comeback: the strictly poorest live player gets a council grant of 10K × round at the start of each turn.
+  // (Tenant relief exists too — `tenantReliefRate` — but is off: it flattened 4p bankruptcies below 10%.)
+  councilGrantPerRound: 10_000,
 };
 
 /**
@@ -91,6 +94,28 @@ const CITY: CityConfig = {
  * Open: 2p bankruptcy 37% (2p cash +300K tried: 36%); round-10 leader ~70% at every income level tried
  * (upkeep ×2, income −25%, district ×1.3, underdog ×4, takeover ×1.25 all within ±1.5 pp) — it tracks
  * the shorter city games, not city income: late income stays below the salary (no snowball).
+ *
+ * City Tycoon pass 5, 2026-12-18 — comeback rules, 4000 all-normal games, seeds 1..4000 (before = pass 4).
+ * Chosen: city council grant 10K × round to the strictly poorest (councilGrantPerRound). Tenant relief
+ * (tenantReliefRate) implemented but off. Candidates (2p / 4p): r10-leader · bankruptcy
+ *   grant 10K        64.9 / 69.7 · 25.7 / 14.0      grant 20K        61.5 / 67.0 · 19.0 / 9.4
+ *   relief 0.25      66.4 / 69.5 · 24.1 / 14.1      relief 0.5       61.1 / 68.0 · 11.6 / 7.1
+ *   grant 20K + relief 0.25  58.1 / 64.8 · 10.7 / 4.5 (4p bankruptcy < 10% floor: over-flattened)
+ *                          2p before → after    3p before → after    4p before → after
+ *   turns median            34 → 34               49 → 51               62 → 64
+ *   bankruptcy              37.2 → 25.7           25.6 → 17.6           21.0 → 14.0
+ *   group monopoly          17.0 → 20.3           21.7 → 22.2           24.1 → 26.6
+ *   line monopoly           13.4 → 15.7           14.5 → 15.3           14.0 → 14.5
+ *   metropolis              13.7 → 18.6           14.5 → 17.0           14.1 → 14.7
+ *   turn limit               9.1 → 8.7            12.7 → 15.8           15.9 → 18.8
+ *   resort monopoly          9.6 → 11.1           11.1 → 12.2           11.0 → 11.5
+ *   seat spread (pp)         0.0 → 2.2             0.6 → 1.9             0.7 → 1.8
+ *   round-10 leader wins    70.5 → 64.9           69.7 → 67.1           72.3 → 69.7
+ * Bot ladder after (4p, 2000, rotated): hard vs 3 normal 36.5% ±2.1 (was 35.2).
+ * Harbor Bay (4p, 2000): bankruptcy 13.2 · group 17.2 · line 20.8 · metropolis 18.0 · turn limit 20.5 ·
+ *   resort 10.4; r10 leader 70.9; hard vs normal 35.8%; personalities 23.9–26.0%. maxSteps 0 everywhere.
+ * Open: 3p/4p round-10 leader still > 65% (only reachable with grant ≥ 20K + relief, which drops 4p
+ *   bankruptcy below the 10% floor).
  */
 export const defaultBalance: BalanceConfig = {
   startingCash: 1_500_000,

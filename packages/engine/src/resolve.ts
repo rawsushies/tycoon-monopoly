@@ -1,5 +1,5 @@
 /** Movement, dice and tile resolution. */
-import { canRezone, cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, zoneUnits } from "./city";
+import { canRezone, cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, tollReliefFactor, zoneUnits } from "./city";
 import { charge } from "./debt";
 import { nextInt, nextRandom } from "./rng";
 import { buildCost, canBeTakenOver, maxAffordableLevel, takeoverPrice, tollFor, underdogOf } from "./rules";
@@ -171,7 +171,7 @@ function resolveProperty(ctx: Ctx, tile: TileIndex): void {
     if (!offerUpgrade(ctx, tile)) continueTurn(ctx);
     return;
   }
-  const toll = tollFor(s, tile);
+  const toll = Math.round(tollFor(s, tile) * tollReliefFactor(s, p.id, prop.owner));
   if (toll > 0 && !charge(ctx, toll, prop.owner, { reason: "toll", tile })) return;
   const price = takeoverPrice(s, tile);
   if (canBeTakenOver(s, tile) && p.cash >= price) {

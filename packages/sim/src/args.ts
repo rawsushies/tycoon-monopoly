@@ -1,6 +1,7 @@
 /** CLI argument parsing for `pnpm sim` (node:util parseArgs, no deps). */
 import { parseArgs } from "node:util";
 import type { BotLevel, Zone } from "@dd/engine";
+import { maps } from "@dd/content";
 import { DEFAULT_MAX_STEPS } from "./match";
 
 export interface CliOptions {
@@ -19,6 +20,8 @@ export interface CliOptions {
   help: boolean;
   /** Exploit search: one rotating seat always zones this zone. */
   forceZone?: Zone;
+  /** Map id from @dd/content `maps` (default: the launch map). */
+  map?: string;
 }
 
 export const USAGE = `Usage: pnpm sim -- [options]
@@ -36,6 +39,7 @@ export const USAGE = `Usage: pnpm sim -- [options]
                      --set 'lateTollEscalation={"startRound":18,"perRound":0.1}'
   --force-zone <z>   exploit search: one seat (rotating by game) always zones z
                      (residential, commercial, industrial, civic) and never rezones
+  --map <id>         board map id (${maps.map((m) => m.id).join(", ")}; default ${maps[0]!.id})
   --json             print machine-readable JSON instead of a table
   -h, --help         show this help`;
 
@@ -76,6 +80,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
       compare: { type: "boolean", default: false },
       set: { type: "string", multiple: true },
       "force-zone": { type: "string" },
+      map: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -91,6 +96,9 @@ export function parseCliArgs(argv: string[]): CliOptions {
   const forceZone = values["force-zone"];
   if (forceZone !== undefined && !ZONE_NAMES.includes(forceZone as Zone))
     throw new Error(`unknown zone "${forceZone}" (expected ${ZONE_NAMES.join(", ")})`);
+  const map = values.map;
+  if (map !== undefined && !maps.some((m) => m.id === map))
+    throw new Error(`unknown map "${map}" (expected ${maps.map((m) => m.id).join(", ")})`);
   const players = int("players", values.players, 4, 2, 4);
   if (levels.length > players && !values.compare)
     throw new Error(`--levels lists ${levels.length} levels for ${players} players`);
@@ -107,5 +115,6 @@ export function parseCliArgs(argv: string[]): CliOptions {
     set: values.set ?? [],
     help: values.help ?? false,
     ...(forceZone ? { forceZone: forceZone as Zone } : {}),
+    ...(map ? { map } : {}),
   };
 }

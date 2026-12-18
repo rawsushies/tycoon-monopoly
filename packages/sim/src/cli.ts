@@ -2,7 +2,7 @@
  * `pnpm sim -- --games 1000 --players 4 --levels normal,normal,hard,easy --seed 1 [--json]`
  * `pnpm sim -- --games 2000 --compare [--set maxLevelOnPurchase=3]`
  */
-import { defaultBalance } from "@dd/content";
+import { defaultBalance, maps } from "@dd/content";
 import type { BalanceConfig } from "@dd/engine";
 import { parseCliArgs, USAGE, type CliOptions } from "./args";
 import { formatComparison, formatReport } from "./format";
@@ -23,6 +23,7 @@ function batch(opts: CliOptions, players: number, balance: BalanceConfig, label:
     rotateLevels: rotated,
     balance,
     forceZone: opts.forceZone,
+    map: maps.find((m) => m.id === opts.map),
     onProgress: progress
       ? (done, total) => {
           if (done % 50 === 0 || done === total) process.stderr.write(`\r${label}: ${done}/${total} games`);

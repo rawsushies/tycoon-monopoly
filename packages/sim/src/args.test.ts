@@ -18,6 +18,11 @@ describe("parseCliArgs", () => {
     });
   });
 
+  it("accepts a known --map id and rejects unknown ones", () => {
+    expect(parseCliArgs(["--map", "sunny-metro"]).map).toBe("sunny-metro");
+    expect(() => parseCliArgs(["--map", "nowhere"])).toThrow(/unknown map/);
+  });
+
   it("parses every option and drops pnpm's literal --", () => {
     const o = parseCliArgs([
       "--",

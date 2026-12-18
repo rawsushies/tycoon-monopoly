@@ -1,4 +1,5 @@
 /** City Tycoon (Phase C): zoning, adjacency, districts, per-turn city economy. See docs/RULES.md. */
+import { leaderOf, underdogOf } from "./rules";
 import { emit, playerById, tileAt, type Ctx } from "./state";
 import type { CityConfig, CityStats, FortuneEffect, GameState, PlayerId, PropertyState, TileIndex, Zone } from "./types";
 
@@ -256,7 +257,9 @@ export function settleCity(ctx: Ctx): void {
   const p = s.players[s.current]!;
   if (p.bankrupt) return;
   const st = cityStatsOf(s, p.id);
-  if (st.parcels.length === 0) return;
+  const grant = councilGrantOf(s, p.id);
+  if (st.parcels.length === 0 && grant === 0) return;
+  p.cash += grant;
   const net = Math.max(st.net, -p.cash);
   p.cash += net;
   emit(ctx, {
@@ -268,5 +271,20 @@ export function settleCity(ctx: Ctx): void {
     population: st.population,
     happiness: st.happiness,
     parcels: st.parcels,
+    ...(grant > 0 ? { grant } : {}),
   });
+}
+
+/** City council grant `playerId` would collect at the start of their turn now (0 unless strictly poorest). */
+export function councilGrantOf(state: GameState, playerId: PlayerId): number {
+  const per = state.balance.city?.councilGrantPerRound ?? 0;
+  if (per <= 0 || underdogOf(state) !== playerId) return 0;
+  return Math.round(per * state.round);
+}
+
+/** Tenant relief: the toll factor for `payer` paying `owner` (1 − rate when strictly poorest → strictly richest). */
+export function tollReliefFactor(state: GameState, payer: PlayerId, owner: PlayerId): number {
+  const rate = state.balance.city?.tenantReliefRate ?? 0;
+  if (rate <= 0 || payer === owner) return 1;
+  return underdogOf(state) === payer && leaderOf(state) === owner ? 1 - rate : 1;
 }

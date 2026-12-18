@@ -426,3 +426,59 @@ describe("rezoning", () => {
     expect(rezones(t)).toHaveLength(3);
   });
 });
+
+describe("comeback: city council grant", () => {
+  // b ends their turn on the island, so a's turn (round 2) starts.
+  const toA = (props: Props, aCash: number, grant = 10_000) => {
+    const base = cityGame(2, { balance: { city: { ...TEST_CITY, councilGrantPerRound: grant } } });
+    const s = patch(setup(base, { who: 1, at: 5, dice: [1, 2], props }), (d) => void (d.players[0]!.cash = aCash));
+    return roll(deepFreeze(s));
+  };
+
+  it("pays the strictly poorest player round × councilGrantPerRound, even without parcels", () => {
+    const { state, events } = toA({}, 1_000_000);
+    expect(state.round).toBe(2);
+    expect(events.find((e) => e.type === "cityIncome")).toEqual({
+      type: "cityIncome", playerId: "a", gross: 0, upkeep: 0, net: 0, population: 0, happiness: 50, parcels: [], grant: 20_000,
+    });
+    expect(state.players[0]!.cash).toBe(1_020_000);
+  });
+
+  it("adds to the city net, and caps a negative net at the cash after the grant", () => {
+    const res = toA({ 1: { owner: "a", zone: "residential" } }, 1_000_000);
+    expect(res.events.find((e) => e.type === "cityIncome")).toMatchObject({ net: 9_000, grant: 20_000 });
+    expect(res.state.players[0]!.cash).toBe(1_029_000);
+    const civic = toA({ 1: { owner: "a", zone: "civic" } }, 400);
+    expect(civic.events.find((e) => e.type === "cityIncome")).toMatchObject({ net: -1_000, grant: 20_000 });
+    expect(civic.state.players[0]!.cash).toBe(19_400);
+  });
+
+  it("nothing for a non-poorest player, on a tie, or when the field is absent", () => {
+    expect(types(toA({}, 3_000_000).events)).not.toContain("cityIncome");
+    expect(types(toA({}, 2_000_000).events)).not.toContain("cityIncome"); // tie
+    expect(types(toA({}, 1_000_000, 0).events)).not.toContain("cityIncome");
+    const plain = toA({ 1: { owner: "a", zone: "residential" } }, 3_000_000);
+    expect(plain.events.find((e) => e.type === "cityIncome")).not.toHaveProperty("grant");
+  });
+});
+
+describe("comeback: tenant relief", () => {
+  // a rolls 1+3 onto b's parcel 4 (Harbor Hop, 130K): level-0 residential toll 26K.
+  const land = (aCash: number, rate = 0.5, players = 2, mod?: (d: GameState) => void) => {
+    const base = cityGame(players, { balance: { city: { ...TEST_CITY, tenantReliefRate: rate } } });
+    const s = patch(setup(base, { at: 0, dice: [1, 3], cash: aCash, props: { 4: { owner: "b", zone: "residential" } } }), (d) => mod?.(d));
+    return roll(deepFreeze(s)).events.find((e) => e.type === "tollPaid");
+  };
+
+  it("cuts a toll paid by the strictly poorest to the strictly richest", () => {
+    expect(land(1_000_000)).toMatchObject({ from: "a", to: "b", amount: 13_000 });
+  });
+
+  it("full toll otherwise: payer not poorest, owner not richest, or rate absent", () => {
+    expect(land(3_000_000)).toMatchObject({ amount: 26_000 });
+    expect(land(1_000_000, 0)).toMatchObject({ amount: 26_000 });
+    // 3 players: c is richer than the owner b.
+    expect(land(1_000_000, 0.5, 3, (d) => void (d.players[2]!.cash = 5_000_000))).toMatchObject({ amount: 26_000 });
+    expect(land(1_000_000, 0.5, 3, (d) => void (d.players[2]!.cash = 1_500_000))).toMatchObject({ amount: 13_000 });
+  });
+});

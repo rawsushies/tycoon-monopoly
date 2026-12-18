@@ -1,3 +1,3 @@
 export { defaultBalance } from "./balance";
-export { sunnyMetro, maps } from "./maps";
+export { sunnyMetro, harborBay, maps } from "./maps";
 export { fortuneDeck } from "./fortune";

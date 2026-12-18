@@ -157,17 +157,26 @@ export function takeoverPriceOf(state: GameState, tile: TileIndex): number {
 
 /** Mirrors engine `underdogOf`: the live player with the strictly lowest net worth, or null. */
 export function underdogOf(state: GameState): PlayerId | null {
-  let low: { id: PlayerId; worth: number } | null = null;
+  return extremeOf(state, -1);
+}
+
+/** Mirrors engine `leaderOf`: the live player with the strictly highest net worth, or null. */
+export function leaderOf(state: GameState): PlayerId | null {
+  return extremeOf(state, 1);
+}
+
+function extremeOf(state: GameState, sign: 1 | -1): PlayerId | null {
+  let best: { id: PlayerId; worth: number } | null = null;
   let tie = false;
   const live = alivePlayers(state);
   for (const p of live) {
-    const w = netWorthOf(state, p.id);
-    if (!low || w < low.worth) {
-      low = { id: p.id, worth: w };
+    const w = sign * netWorthOf(state, p.id);
+    if (!best || w > best.worth) {
+      best = { id: p.id, worth: w };
       tie = false;
-    } else if (w === low.worth) tie = true;
+    } else if (w === best.worth) tie = true;
   }
-  return live.length >= 2 && low && !tie ? low.id : null;
+  return live.length >= 2 && best && !tie ? best.id : null;
 }
 
 /** Salary `id` would receive when passing start now (includes the underdog bonus). */
@@ -180,7 +189,11 @@ export function salaryFor(state: GameState, id: PlayerId): number {
 /** Toll `visitor` would pay on `tile` (0 if they own it or it is unowned). */
 export function tollFor(state: GameState, tile: TileIndex, visitor: PlayerId): number {
   const owner = ownerOf(state, tile);
-  return owner === null || owner === visitor ? 0 : tollAt(state, tile);
+  if (owner === null || owner === visitor) return 0;
+  // Mirrors engine tenant relief (city comeback rule).
+  const rate = state.balance.city?.tenantReliefRate ?? 0;
+  const relief = rate > 0 && underdogOf(state) === visitor && leaderOf(state) === owner ? 1 - rate : 1;
+  return Math.round(tollAt(state, tile) * relief);
 }
 
 export function ownedTiles(state: GameState, id: PlayerId): TileIndex[] {

@@ -173,6 +173,10 @@ export interface CityConfig {
   landmarkMinDistrictParcels?: number;
   /** Non-civic parcel income × (1 + this × owner's civic parcels in the same district). Absent = 0. */
   civicDistrictBonus?: number;
+  /** Comeback: the strictly poorest live player collects round × this at the start of their turn. Absent/0 = off. */
+  councilGrantPerRound?: number;
+  /** Comeback: tolls paid by the strictly poorest to the strictly richest live player × (1 − this). Absent/0 = off. */
+  tenantReliefRate?: number;
 }
 
 export type FortuneEffect =
@@ -351,6 +355,8 @@ export type GameEvent =
       happiness: number;
       /** Per-parcel gross income, for floating labels. */
       parcels: { tile: TileIndex; income: number }[];
+      /** City council grant paid this turn (comeback; already in cash, not part of `net`). */
+      grant?: number;
     }
   | { type: "gameOver"; winner: PlayerId; reason: WinReason };
 

@@ -16,10 +16,10 @@ import { checkMetropolis, checkWin } from "./win";
 import { seedToRng } from "./rng";
 
 export { getLegalActions } from "./legal";
-export { buildCost, canBeTakenOver, netWorth, sideOf, takeoverPrice, tollFor, underdogOf } from "./rules";
+export { buildCost, canBeTakenOver, leaderOf, netWorth, sideOf, takeoverPrice, tollFor, underdogOf } from "./rules";
 export { mergeBalance, tollEscalation, tollEscalationOf } from "./balance";
 export { lineTiles, monopolyOf } from "./win";
-export { adjacentParcels, cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, parcelIncome, rezoneCost, zoneUnits, ZONES } from "./city";
+export { adjacentParcels, cityStatsOf, councilGrantOf, tollReliefFactor, isCityFortune, isCityMode, landmarkAllowed, parcelIncome, rezoneCost, zoneUnits, ZONES } from "./city";
 
 /**
  * Build initial state; phase = awaitRoll for players[0], round 1. Emits nothing (UI may show gameStarted).
