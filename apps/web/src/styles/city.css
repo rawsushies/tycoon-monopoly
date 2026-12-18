@@ -454,3 +454,57 @@
     text-align: left;
   }
 }
+
+/* ───────── Rezone (own zoned parcel) ───────── */
+.rezone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.rezone__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 2px dashed #cdb6ff;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.rezone.is-open .rezone__toggle {
+  border-style: solid;
+  color: var(--ink);
+}
+.rezone__cost {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--grape-soft, #efe7ff);
+  color: var(--ink);
+}
+.rezone__zones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  gap: 6px;
+  animation: pop-in 220ms var(--ease-bounce) both;
+}
+.zone-card--mini {
+  flex: 0 1 auto;
+  flex-direction: row;
+  gap: 4px;
+  padding: 4px 8px 4px 5px;
+  border-color: color-mix(in srgb, var(--zc) 45%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rezone__zones {
+    animation: none;
+  }
+}

@@ -5,6 +5,7 @@
  */
 
 .upnext-toggle,
+.tip-toggle,
 .threat-badge {
   display: inline-flex;
   align-items: center;
@@ -163,9 +164,46 @@
     font-weight: 900;
     cursor: pointer;
   }
-  /* A tip card already sits above the panel: keep the toggle out of its way. */
-  .hud__bottom:has(.tip) .upnext-toggle {
-    display: none;
+  /* Tips fold into a pill on the right, opposite the next-tiles pill; opened, the card floats above both pills. */
+  .tip-toggle {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    right: 0;
+    max-width: 58%;
+    min-height: 30px;
+    padding: 4px 12px 4px 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 0 0 2px #cdb6ff, var(--shadow-sm);
+    animation: pop-in 320ms var(--ease-bounce) both;
+  }
+  .tip-toggle__step {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--grape);
+    color: #fff;
+    font-size: 11px;
+  }
+  .tip--sheet {
+    position: absolute;
+    bottom: calc(100% + 42px);
+    left: 0;
+    right: 0;
+    width: auto;
+    z-index: 3;
+  }
+  .tip__close {
+    margin-left: auto;
+    min-width: 32px;
+    min-height: 26px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ink-wash, #f3eefc);
+    font: inherit;
+    font-weight: 900;
+    cursor: pointer;
   }
 
   /* ── Action panel: compact ── */

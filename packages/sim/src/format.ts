@@ -73,6 +73,7 @@ export function formatReport(
     ),
   );
   out.push(`seat spread: ${stats.seatSpread} pp`);
+  if (stats.forcedWins) out.push("", `forced-zone seat wins: ${fmtRate(stats.forcedWins)}`);
   if (stats.city) {
     const c = stats.city;
     out.push("");
@@ -84,6 +85,8 @@ export function formatReport(
           ["final population avg (all seats)", c.avgPopulation],
           ["final population avg (winner)", c.avgWinnerPopulation],
           ["income per turn (avg net)", c.avgIncomePerTurn],
+          ["rezones per game", c.rezonesPerGame],
+          ["income per turn early/mid/late", (c.incomeByStage ?? []).join(" / ")],
           ...(Object.entries(c.zoneMix) as [string, number][]).map(([z, v]) => [`zone mix: ${z}`, `${v}%`]),
           ...Object.entries(c.personalityWins ?? {}).map(([k, v]) => [`personality wins: ${k}`, fmtRate(v)]),
         ],

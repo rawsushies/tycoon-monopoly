@@ -79,7 +79,7 @@ const SHARP: Personality = {
     lose: ["Congratulations. Audit later.", "Margins were thin."],
     luck: ["Applying a nudge.", "Odds, adjusted."],
     island: ["Scheduled downtime.", "Idle capital..."],
-    threat: ["Watch that monopoly.", "Concentration risk."],
+    threat: ["Watch that district.", "Concentration risk."],
   },
 };
 

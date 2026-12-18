@@ -25,6 +25,8 @@ export interface MatchResult {
   finalNetWorths: number[];
   /** Bot level per seat. */
   levels: BotLevel[];
+  /** Exploit search: seat forced to one zone (see MatchOptions.forceZone). */
+  forcedSeat?: number;
   /** City mode only: */
   city?: {
     /** Final population per seat (0 for bankrupt players). */
@@ -36,6 +38,10 @@ export interface MatchResult {
     incomeTurns: number;
     /** Bot personality per seat (optional). */
     personalities?: string[];
+    /** Net income and settlements in the early / mid / late stage (rounds 1–9, 10–18, 19+). */
+    incomeByStage?: { net: number; turns: number }[];
+    /** `rezoned` events. */
+    rezones?: number;
   };
 }
 
@@ -109,6 +115,8 @@ export interface BatchStats {
   turnLimitMarginPct: number;
   /** Turn-limit games decided by less than 10% of the winner's net worth. */
   turnLimitClose: Rate;
+  /** Exploit search: win rate of the forced-zone seat (only when matches had one). */
+  forcedWins?: Rate;
   /** City mode only (absent for classic games). */
   city?: {
     /** Average winner / all-seat final population. */
@@ -118,6 +126,9 @@ export interface BatchStats {
     zoneMix: Record<Zone, number>;
     /** Average net city income per player turn. */
     avgIncomePerTurn: number;
+    /** Average net city income per player turn in the early / mid / late stage (rounds 1–9, 10–18, 19+). */
+    incomeByStage: number[];
+    rezonesPerGame: number;
     metropolis: Rate;
     /** Personality → win % of the games it played (fair = 100 / players). */
     personalityWins: Record<string, Rate>;
@@ -227,6 +238,8 @@ export function aggregate(results: MatchResult[]): BatchStats {
     let winN = 0;
     let net = 0;
     let turns = 0;
+    const stageNet = [0, 0, 0];
+    const stageTurns = [0, 0, 0];
     const persPlayed: Record<string, number> = {};
     const persWon: Record<string, number> = {};
     for (const r of cityResults) {
@@ -249,6 +262,10 @@ export function aggregate(results: MatchResult[]): BatchStats {
       }
       net += c.incomeNet;
       turns += c.incomeTurns;
+      (c.incomeByStage ?? []).forEach((st, i) => {
+        stageNet[i]! += st.net;
+        stageTurns[i]! += st.turns;
+      });
     }
     const mix = {} as Record<Zone, number>;
     for (const z of Object.keys(zoneTotals) as Zone[]) mix[z] = pct(zoneTotals[z], parcels);
@@ -257,6 +274,8 @@ export function aggregate(results: MatchResult[]): BatchStats {
       avgPopulation: popN ? Math.round(popSum / popN) : 0,
       zoneMix: mix,
       avgIncomePerTurn: turns ? Math.round(net / turns) : 0,
+      rezonesPerGame: round1(cityResults.reduce((a, r) => a + (r.city!.rezones ?? 0), 0) / cityResults.length),
+      incomeByStage: stageNet.map((n, i) => (stageTurns[i] ? Math.round(n / stageTurns[i]!) : 0)),
       metropolis: rate(results.filter((r) => r.reason === "metropolis").length, games),
       personalityWins: Object.fromEntries(
         Object.keys(persPlayed).sort().map((k) => [k, rate(persWon[k] ?? 0, persPlayed[k]!)]),
@@ -298,8 +317,15 @@ export function aggregate(results: MatchResult[]): BatchStats {
     luckPerGame: perGame((r) => r.luckUsed),
     leadChanges: { avg: games ? round1(lead.reduce((a, b) => a + b, 0) / games) : 0, median: median(lead) },
     leaderWins,
+    ...forcedWinsOf(results),
     turnLimitMarginPct: round1(median(margins)),
     turnLimitClose: rate(margins.filter((m) => m < 10).length, margins.length),
     ...(city ? { city } : {}),
   };
+}
+
+function forcedWinsOf(results: MatchResult[]): { forcedWins?: Rate } {
+  const forced = results.filter((r) => r.forcedSeat !== undefined);
+  if (forced.length === 0) return {};
+  return { forcedWins: rate(forced.filter((r) => r.winner?.seat === r.forcedSeat).length, forced.length) };
 }

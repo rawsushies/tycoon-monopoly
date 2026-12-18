@@ -1,5 +1,5 @@
 /** Legal-action enumeration. `applyAction` accepts exactly these (see `isLegal`). */
-import { ZONES } from "./city";
+import { canRezone, ZONES } from "./city";
 import { buildCost } from "./rules";
 import { ownedCities, ownedTiles } from "./state";
 import type { Action, GameState, PlayerState, RollBias } from "./types";
@@ -30,6 +30,10 @@ export function getLegalActions(state: GameState): Action[] {
         if (level <= from || buildCost(state, phase.tile, from, level) > p.cash) continue;
         if (phase.needsZone) for (const zone of ZONES) out.push({ type: "build", playerId, level, zone });
         else out.push({ type: "build", playerId, level });
+      }
+      if (!phase.needsZone && !phase.rezoned && canRezone(state, playerId, phase.tile, p.cash)) {
+        const current = state.properties[phase.tile]!.zone;
+        for (const zone of ZONES) if (zone !== current) out.push({ type: "rezone", playerId, zone });
       }
       out.push({ type: "skip", playerId });
       return out;
@@ -69,6 +73,7 @@ export function isLegal(state: GameState, action: Action): boolean {
       const b = action as { level?: unknown; zone?: unknown };
       return a.level === b.level && a.zone === b.zone;
     }
+    if (a.type === "rezone") return a.zone === (action as { zone?: unknown }).zone;
     if (a.type === "jet" || a.type === "gala" || a.type === "sell") return a.tile === (action as { tile?: unknown }).tile;
     return true;
   });

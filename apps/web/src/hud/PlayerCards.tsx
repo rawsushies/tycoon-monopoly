@@ -23,14 +23,23 @@ let floaterId = 0;
 function useCashFloaters(cash: number): Floater[] {
   const prev = useRef(cash);
   const [floaters, setFloaters] = useState<Floater[]>([]);
+  // One timer per floater, cleared only on unmount: a new cash change must not keep the old chip alive.
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const live = timers.current;
+    return () => live.forEach(clearTimeout);
+  }, []);
   useEffect(() => {
     const delta = cash - prev.current;
     prev.current = cash;
     if (delta === 0) return;
     const floater = { id: ++floaterId, delta };
     setFloaters((f) => [...f.slice(-2), floater]);
-    const t = setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== floater.id)), 1600);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      setFloaters((f) => f.filter((x) => x.id !== floater.id));
+    }, 1600);
+    timers.current.add(t);
   }, [cash]);
   return floaters;
 }
@@ -149,8 +158,13 @@ function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, c
         {bankrupt && <span className="badge badge--bust">Bust</span>}
         {!bankrupt && napping && <span className="badge badge--nap">Zzz</span>}
       </div>
-      {floaters.map((b) => (
-        <span key={b.id} className={b.delta > 0 ? "cash-bubble is-up" : "cash-bubble is-down"} aria-hidden="true">
+      {floaters.map((b, i) => (
+        <span
+          key={b.id}
+          className={b.delta > 0 ? "cash-bubble is-up" : "cash-bubble is-down"}
+          style={{ ["--stack" as string]: floaters.length - 1 - i }}
+          aria-hidden="true"
+        >
           {formatDelta(b.delta)}
         </span>
       ))}

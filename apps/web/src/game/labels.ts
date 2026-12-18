@@ -28,7 +28,7 @@ export function winReasonTitle(reason: WinReason): string {
     case "bankruptcy":
       return "Last Tycoon Standing";
     case "groupMonopoly":
-      return "Triple Monopoly";
+      return "District Dynasty";
     case "lineMonopoly":
       return "Side Sweep";
     case "resortMonopoly":

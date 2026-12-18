@@ -1,5 +1,5 @@
 /** Movement, dice and tile resolution. */
-import { cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, zoneUnits } from "./city";
+import { canRezone, cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, zoneUnits } from "./city";
 import { charge } from "./debt";
 import { nextInt, nextRandom } from "./rng";
 import { buildCost, canBeTakenOver, maxAffordableLevel, takeoverPrice, tollFor, underdogOf } from "./rules";
@@ -148,13 +148,13 @@ export function offerUpgrade(ctx: Ctx, tile: TileIndex): boolean {
   if (!prop || tileAt(s, tile)?.kind !== "city") return false;
   const cash = cur(ctx).cash;
   const landmark = s.balance.landmarkLevel;
-  if (prop.level >= landmark) return false;
   // Below the tower you may build up to the tower; the landmark needs the tower at the start of the visit.
   // City mode: the landmark also needs enough parcels of the district (district development).
   const cap = prop.level < landmark - 1 || !landmarkAllowed(s, tile, prop.owner) ? landmark - 1 : landmark;
-  const max = maxAffordableLevel(s, tile, prop.level, cap, cash);
-  if (max <= prop.level) return false;
-  s.phase = { type: "awaitBuild", tile, minLevel: prop.level + 1, maxLevel: max };
+  const max = prop.level >= landmark ? prop.level : maxAffordableLevel(s, tile, prop.level, cap, cash);
+  // City mode: a rezone alone also opens the phase (no builds: maxLevel = level).
+  if (max <= prop.level && !canRezone(s, prop.owner, tile, cash)) return false;
+  s.phase = { type: "awaitBuild", tile, minLevel: prop.level + 1, maxLevel: Math.max(max, prop.level) };
   if (isCityMode(s) && !prop.zone) s.phase.needsZone = true;
   return true;
 }

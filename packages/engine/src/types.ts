@@ -169,7 +169,7 @@ export interface CityConfig {
   rezoneCostRate?: number;
   /** Win: owner's total population reaches this (checked after every action). Absent/0 = off. */
   metropolisPopulation?: number;
-  /** Landmark (level 4) needs ≥ min(this, district size) own parcels in the district. Absent = no gate. */
+  /** Landmark (level 4) needs ≥ min(this, district size) owned parcels (any owner) in the district. Absent = no gate. */
   landmarkMinDistrictParcels?: number;
   /** Non-civic parcel income × (1 + this × owner's civic parcels in the same district). Absent = 0. */
   civicDistrictBonus?: number;

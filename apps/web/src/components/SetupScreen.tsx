@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { BotLevel } from "@dd/engine";
 import { BOT_LEVELS, SEAT_NAMES, seatColor } from "../game/constants";
-import type { MatchSetup } from "../game/setup";
+import { botPersonality, PERSONALITY_INFO } from "../game/engineAdapter";
+import { playersFromSetup, resolveSeed, type MatchSetup } from "../game/setup";
 import { useGameStore } from "../game/store";
 import { Avatar } from "./Avatar";
 
@@ -12,6 +13,13 @@ export function SetupScreen() {
   const startMatch = useGameStore((s) => s.startMatch);
   const goTo = useGameStore((s) => s.goTo);
   const [setup, setSetup] = useState<MatchSetup>(saved);
+  // A blank seed is rolled now (not at start) so the personalities shown are the ones you'll face.
+  const [randomSeed] = useState(() => resolveSeed(""));
+  const seed = setup.seed.trim() ? resolveSeed(setup.seed) : randomSeed;
+  const personalities = useMemo(() => {
+    const ids = playersFromSetup(setup).map((p) => p.id);
+    return ids.slice(1).map((id) => PERSONALITY_INFO[botPersonality(seed, ids, id)]);
+  }, [seed, setup]);
 
   const setBotCount = (count: number) => {
     const bots = Array.from({ length: count }, (_, i) => setup.bots[i] ?? "normal");
@@ -27,9 +35,10 @@ export function SetupScreen() {
         className="card setup-card"
         onSubmit={(e) => {
           e.preventDefault();
-          startMatch(setup);
+          startMatch(setup, randomSeed);
         }}
       >
+        <p className="setup-kicker">Dice Dynasty: City Tycoon</p>
         <h2 className="setup-title">New match</h2>
 
         <div className="field">
@@ -48,7 +57,7 @@ export function SetupScreen() {
         </div>
 
         <fieldset className="field">
-          <legend>Opponents</legend>
+          <legend>Rival mayors</legend>
           <div className="segmented" role="radiogroup" aria-label="Number of bots">
             {[1, 2, 3].map((n) => (
               <button
@@ -70,7 +79,14 @@ export function SetupScreen() {
           {setup.bots.map((level, seat) => (
             <li key={seat} className="seat">
               <Avatar color={seatColor(seat + 1)} size={40} />
-              <span className="seat__name">{SEAT_NAMES[seat + 1]}</span>
+              <span className="seat__who">
+                <span className="seat__name">{SEAT_NAMES[seat + 1]}</span>
+                {personalities[seat] && (
+                  <span className="seat__style" data-testid={`bot-style-${seat + 1}`}>
+                    <b>{personalities[seat].label}</b> · {personalities[seat].blurb}
+                  </span>
+                )}
+              </span>
               <div className="chips" role="radiogroup" aria-label={`${SEAT_NAMES[seat + 1]} difficulty`}>
                 {BOT_LEVELS.map((l) => (
                   <button

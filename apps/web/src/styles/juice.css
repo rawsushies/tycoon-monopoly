@@ -1227,10 +1227,6 @@
     margin: 2px 0 4px;
     font-size: 13px;
   }
-  /* The tip takes the strip's slot while it is open so the board stays clear. */
-  .hud__bottom:has(.tip) .upnext {
-    display: none;
-  }
   .podium__step--2 {
     height: 70px;
   }

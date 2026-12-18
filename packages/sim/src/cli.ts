@@ -22,6 +22,7 @@ function batch(opts: CliOptions, players: number, balance: BalanceConfig, label:
     maxSteps: opts.maxSteps,
     rotateLevels: rotated,
     balance,
+    forceZone: opts.forceZone,
     onProgress: progress
       ? (done, total) => {
           if (done % 50 === 0 || done === total) process.stderr.write(`\r${label}: ${done}/${total} games`);

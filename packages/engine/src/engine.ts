@@ -7,10 +7,11 @@ import { mergeBalance } from "./balance";
 import { bankrupt, sellProperty } from "./debt";
 import { isLegal } from "./legal";
 import { moveSteps, offerUpgrade, resolveTile, rollDice, sendToIsland, teleport } from "./resolve";
-import { buildCost, levelCost } from "./rules";
+import { buildCost, levelCost, maxAffordableLevel } from "./rules";
+import { rezoneCost } from "./city";
 import { addCash, cloneState, cur, emit, playerById, tileAt, type Ctx } from "./state";
 import { continueTurn } from "./turn";
-import type { Action, ApplyResult, GameConfig, GameState, PlayerState, RollBias, Zone } from "./types";
+import type { Action, ApplyResult, GameConfig, GameState, Phase, PlayerState, RollBias, Zone } from "./types";
 import { checkMetropolis, checkWin } from "./win";
 import { seedToRng } from "./rng";
 
@@ -18,7 +19,7 @@ export { getLegalActions } from "./legal";
 export { buildCost, canBeTakenOver, netWorth, sideOf, takeoverPrice, tollFor, underdogOf } from "./rules";
 export { mergeBalance, tollEscalation, tollEscalationOf } from "./balance";
 export { lineTiles, monopolyOf } from "./win";
-export { adjacentParcels, cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, parcelIncome, zoneUnits, ZONES } from "./city";
+export { adjacentParcels, cityStatsOf, isCityFortune, isCityMode, landmarkAllowed, parcelIncome, rezoneCost, zoneUnits, ZONES } from "./city";
 
 /**
  * Build initial state; phase = awaitRoll for players[0], round 1. Emits nothing (UI may show gameStarted).
@@ -99,6 +100,9 @@ function handle(ctx: Ctx, action: Action): void {
       return;
     case "build":
       if (phase.type === "awaitBuild") handleBuild(ctx, phase.tile, action.level, phase.needsZone ? action.zone : undefined);
+      return;
+    case "rezone":
+      if (phase.type === "awaitBuild") handleRezone(ctx, phase.tile, action.zone);
       return;
     case "takeover":
       if (phase.type === "awaitTakeover") handleTakeover(ctx, phase.tile, phase.price);
@@ -184,6 +188,21 @@ function handleBuild(ctx: Ctx, tile: number, level: number, zone?: Zone): void {
   prop.level = level;
   if (checkWin(ctx)) return;
   continueTurn(ctx);
+}
+
+function handleRezone(ctx: Ctx, tile: number, zone: Zone): void {
+  const s = ctx.s;
+  const p = cur(ctx);
+  const prop = s.properties[tile]!;
+  const from = prop.zone!;
+  const cost = rezoneCost(s, tile)!;
+  p.cash -= cost;
+  prop.zone = zone;
+  emit(ctx, { type: "rezoned", playerId: p.id, tile, from, to: zone, cost });
+  const phase = s.phase as Extract<Phase, { type: "awaitBuild" }>;
+  // Cash only went down, so the old maxLevel is still the cap; never below the current level.
+  const maxLevel = Math.max(prop.level, maxAffordableLevel(s, tile, prop.level, phase.maxLevel, p.cash));
+  s.phase = { ...phase, maxLevel, rezoned: true };
 }
 
 function handleTakeover(ctx: Ctx, tile: number, price: number): void {

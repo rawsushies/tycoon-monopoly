@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
+import { useMediaQuery } from "./lib/useMediaQuery";
 import { selectIdle, useGameStore } from "../game/store";
 
-const KEY = "dice-dynasty:tips:v2";
+const KEY = "dice-dynasty:tips:v3";
 
-const TIPS: { title: string; text: string }[] = [
-  { title: "Roll and move", text: "Roll the dice to hop around the board. Passing Payday earns a salary." },
-  { title: "Buy and zone", text: "Land on a free parcel to buy it and pick a zone: homes, shops, works or parks. Come back later to build up to a Landmark." },
-  { title: "Your city pays", text: "Each turn your parcels earn income minus upkeep. Homes add residents; shops need residents; works pollute; parks keep everyone happy." },
-  { title: "Neighbours matter", text: "Shops love homes next door, works love other works, and parks cheer up nearby homes. Smoke next to homes makes them unhappy." },
-  { title: "Districts", text: "Own a whole colour district for bigger tolls and income, and zone it all the same for a hub bonus." },
-  { title: "Tap to inspect", text: "Tap any tile on the board, or in the Next up strip, to see its owner, toll and takeover price." },
-  { title: "Steer your luck", text: "Clover charges nudge a roll toward odd, even, low or high. They run out, so pick your moment." },
-  { title: "How to win", text: "Grow a Metropolis of residents, own three districts, a whole side or every resort, or be richest at the final bell." },
+/** First-match city primer: five short steps, shown beside the board, never over it. */
+export const TIPS: { title: string; text: string }[] = [
+  { title: "Buy and zone", text: "Land on a free parcel to buy it, then zone it: Homes add residents, Shops need shoppers, Works pay big but pollute, Parks keep people happy." },
+  { title: "Neighbours matter", text: "Shops next to homes earn more, works love other works, parks cheer up nearby homes. Smoky works beside homes make them unhappy." },
+  { title: "Districts and hubs", text: "Own a whole colour district for bigger tolls and income. Zone it all the same for a hub bonus, and only a full district can raise a landmark." },
+  { title: "Rezone to adapt", text: "Back on your own parcel? If the city needs something else, rezone it for a fee. The old building comes down and the new one goes up." },
+  { title: "Grow a metropolis", text: "Reach the population target to win outright, or own three districts, a whole side, or be the richest when the final round ends." },
 ];
 
 function loadDone(): boolean {
@@ -36,6 +35,9 @@ export function Tips() {
   const [ready, setReady] = useState(false);
   const idle = useGameStore(selectIdle);
   const winner = useGameStore((s) => s.game?.winner);
+  // Phones: a small pill beside the "next tiles" toggle; tapping it opens the card. Nothing covers the HUD controls.
+  const phone = useMediaQuery("(max-width: 640px)");
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (done) return;
@@ -51,13 +53,28 @@ export function Tips() {
     setDone(true);
   };
   const last = step === TIPS.length - 1;
+  if (phone && !open) {
+    return (
+      <button type="button" className="tip-toggle" onClick={() => setOpen(true)} aria-expanded={false} data-testid="tip-toggle">
+        <span className="tip-toggle__step">
+          {step + 1}/{TIPS.length}
+        </span>
+        Tip: {tip.title}
+      </button>
+    );
+  }
   return (
-    <aside className="tip" role="note" aria-label="Tip" data-testid="tip" key={step}>
+    <aside className={`tip${phone ? " tip--sheet" : ""}`} role="note" aria-label="Tip" data-testid="tip" key={step}>
       <div className="tip__head">
         <span className="tip__step">
           Tip {step + 1}/{TIPS.length}
         </span>
         <strong>{tip.title}</strong>
+        {phone && (
+          <button type="button" className="tip__close" onClick={() => setOpen(false)} aria-label="Hide tip">
+            ▾
+          </button>
+        )}
       </div>
       <p>{tip.text}</p>
       <div className="tip__actions">

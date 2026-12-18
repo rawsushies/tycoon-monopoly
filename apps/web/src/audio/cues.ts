@@ -59,6 +59,8 @@ export function cuesForEvent(e: GameEvent): Cue[] {
       return [{ name: "buy" }];
     case "built":
       return [{ name: "build", level: e.level }];
+    case "rezoned":
+      return [{ name: "build", level: 1 }];
     case "tollPaid":
     case "taxPaid":
       return [{ name: "coinPay", amount: e.amount }];

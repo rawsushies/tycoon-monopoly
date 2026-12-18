@@ -187,3 +187,50 @@ export function rivalMetropolisPressure(state: GameState, me: PlayerId): number 
   }
   return best;
 }
+
+/**
+ * Whether to rezone the parcel of the current awaitBuild, and to which zone. Simulates each legal
+ * rezone with the engine and compares the city over the remaining horizon (net income, metropolis
+ * progress, hub completion) with the cost. Easy never rezones; hard uses the full remaining game.
+ * Returns undefined to keep the zone.
+ */
+export function chooseRezone(
+  state: GameState,
+  candidates: Extract<Action, { type: "rezone" }>[],
+  level: "easy" | "normal" | "hard",
+  reserve: number,
+): Extract<Action, { type: "rezone" }> | undefined {
+  const city = state.balance.city;
+  if (!city || level === "easy" || candidates.length === 0 || state.phase.type !== "awaitBuild")
+    return undefined;
+  const me = candidates[0]!.playerId;
+  const cash = state.players.find((p) => p.id === me)?.cash ?? 0;
+  const left = Math.max(0, state.balance.turnLimit - state.round + 1);
+  const horizon = level === "hard" ? left : Math.min(10, left);
+  if (horizon < 3) return undefined;
+  const start = state.balance.startingCash;
+  const before = cityStats(state, me);
+  const mp = city.metropolisPopulation ?? 0;
+  let best: Extract<Action, { type: "rezone" }> | undefined;
+  let bestGain = 0;
+  for (const c of candidates) {
+    const res = engine.applyAction(state, c);
+    if (!res.ok) continue;
+    const ev = res.events.find((e) => e.type === "rezoned");
+    const cost = ev && ev.type === "rezoned" ? ev.cost : 0;
+    if (cash - cost < reserve) continue;
+    const after = cityStats(res.state, me);
+    let gain = (after.net - before.net) * horizon - cost;
+    if (mp) {
+      const progress = after.population / mp;
+      gain += ((after.population - before.population) / mp) * start * 0.5 * (1 + 3 * progress);
+      if (after.population >= mp) gain += 10 * start;
+    }
+    // Margin: only clear wins (the build decision after it is made on the remaining cash).
+    if (gain > Math.max(bestGain, cost * (level === "hard" ? 0.5 : 1))) {
+      best = c;
+      bestGain = gain;
+    }
+  }
+  return best;
+}

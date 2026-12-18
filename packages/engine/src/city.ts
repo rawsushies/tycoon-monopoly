@@ -47,14 +47,32 @@ function ownCivicInDistrict(state: GameState, group: string, owner: PlayerId): n
 
 /**
  * District development gate: may `owner` build the landmark on `tile`? True outside city mode or
- * without `landmarkMinDistrictParcels`; otherwise needs ≥ min(gate, district size) own parcels there.
+ * without `landmarkMinDistrictParcels`; otherwise needs ≥ min(gate, district size) owned parcels there (any owner).
  */
 export function landmarkAllowed(state: GameState, tile: TileIndex, owner: PlayerId): boolean {
   const min = state.balance.city?.landmarkMinDistrictParcels;
   const def = tileAt(state, tile);
   if (!min || !def || def.kind !== "city") return true;
   const tiles = districtTiles(state, def.group);
-  return tiles.filter((t) => state.properties[t]?.owner === owner).length >= Math.min(min, tiles.length);
+  // A developed neighbourhood: parcels owned by anyone count (the owner must own `tile` itself).
+  return state.properties[tile]?.owner === owner && tiles.filter((t) => state.properties[t]).length >= Math.min(min, tiles.length);
+}
+
+/**
+ * Cost to rezone `tile` (round(value × rezoneCostRate)), or null when rezoning isn't possible:
+ * not city mode, no `rezoneCostRate`, not a zoned, owned city parcel.
+ */
+export function rezoneCost(state: GameState, tile: TileIndex): number | null {
+  const rate = state.balance.city?.rezoneCostRate;
+  const prop = state.properties[tile];
+  if (rate === undefined || !prop?.zone || tileAt(state, tile)?.kind !== "city") return null;
+  return Math.round(prop.value * rate);
+}
+
+/** Whether `playerId` (standing in awaitBuild on `tile`) may rezone it now (ignores the once-per-visit flag). */
+export function canRezone(state: GameState, playerId: PlayerId, tile: TileIndex, cash: number): boolean {
+  const cost = rezoneCost(state, tile);
+  return cost !== null && state.properties[tile]!.owner === playerId && cost <= cash;
 }
 
 /** Units `playerId` owns in `zone` (each zoned parcel counts `level + 1`). */
@@ -151,7 +169,8 @@ function incomeWith(state: GameState, city: CityConfig, tile: TileIndex, prop: P
       income *= (1 + city.industrialClusterBonus * near.filter((x) => x === "industrial").length);
       break;
     case "civic":
-      return 0;
+      // Steady service fees (incomeRate 0 = none); no civic-district bonus on civic itself.
+      return Math.round(income * districtFactor(state, tile));
   }
   if (city.civicDistrictBonus) income *= 1 + city.civicDistrictBonus * ownCivicInDistrict(state, def.group, prop.owner);
   return Math.round(income * districtFactor(state, tile));

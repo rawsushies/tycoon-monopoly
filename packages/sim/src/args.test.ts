@@ -59,5 +59,11 @@ describe("parseCliArgs", () => {
       /levels/,
     );
     expect(() => parseCliArgs(["--bogus"])).toThrow();
+    expect(() => parseCliArgs(["--force-zone", "farm"])).toThrow(/farm/);
+  });
+
+  it("parses --force-zone", () => {
+    expect(parseCliArgs(["--force-zone", "industrial"]).forceZone).toBe("industrial");
+    expect(parseCliArgs([]).forceZone).toBeUndefined();
   });
 });

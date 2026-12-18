@@ -157,6 +157,20 @@
   text-shadow: 0 6px 0 #d48a00, 0 14px 24px rgba(212, 138, 0, 0.35);
   transform: rotate(-3deg);
 }
+.logo__sub {
+  align-self: center;
+  margin-top: 6px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: var(--grape, #8a5cf6);
+  color: #fff;
+  font-size: clamp(16px, 3.6vw, 24px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: none;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--grape, #8a5cf6) 60%, #000);
+  transform: rotate(-2deg);
+}
 .tagline {
   margin: 0;
   font-size: 19px;
@@ -383,4 +397,33 @@
     font-size: 19px;
     padding: 12px 18px;
   }
+}
+
+/* ───────── Setup: branding + bot personalities ───────── */
+.setup-kicker {
+  margin: 0 0 -10px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grape, #8a5cf6);
+}
+.seat__who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.seat__style {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat__style b {
+  font-weight: 900;
+  color: var(--ink);
 }

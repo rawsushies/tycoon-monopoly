@@ -52,6 +52,14 @@ describe("applyBeat", () => {
     expect(bust.cash.p0).toBe(view.cash.p0! + view.cash.p3!);
   });
 
+  it("rezoning swaps the zone, keeps level and owner, and charges the fee", () => {
+    const zoned = { ...view, properties: { ...view.properties, 1: { ...view.properties[1]!, zone: "industrial" as const } } };
+    const next = applyBeat(zoned, { kind: "event", event: { type: "rezoned", playerId: "p0", tile: 1, from: "industrial", to: "civic", cost: 40_000 } }, island);
+    expect(next.properties[1]).toMatchObject({ owner: "p0", level: zoned.properties[1]!.level, zone: "civic" });
+    expect(next.cash.p0).toBe(zoned.cash.p0! - 40_000);
+    expect(zoned.properties[1]?.zone).toBe("industrial"); // input untouched
+  });
+
   it("bumps the dice roll id so the dice re-tumble", () => {
     const a = applyBeat(view, { kind: "event", event: { type: "diceRolled", playerId: "p0", dice: [6, 6], doubles: true } }, island);
     const b = applyBeat(a, { kind: "event", event: { type: "diceRolled", playerId: "p0", dice: [1, 2], doubles: false } }, island);

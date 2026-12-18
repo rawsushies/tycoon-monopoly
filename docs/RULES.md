@@ -177,12 +177,13 @@ Contract: `CityConfig`, `Zone`, `CityStats` in `packages/engine/src/types.ts`. C
     - residential × clamp(happiness / base, happinessFactorMin, happinessFactorMax)
     - commercial × clamp(population / jobs, demand bounds) × (1 + `commercialNearResidentialBonus` × adjacent residential parcels)
     - industrial (steady: ignores demand) × (1 + `industrialClusterBonus` × adjacent industrial parcels)
-    - civic earns 0
+    - civic (steady service fees: no demand, adjacency or civic-district modifier; `incomeRate` 0 = earns nothing)
     - × (1 + `civicDistrictBonus` × civic parcels the owner holds in the same district) for residential, commercial and industrial parcels (civic services; `civicDistrictBonus` absent = 0)
     - × district / hub multipliers as for rent
   - Each parcel's income is rounded; gross = Σ parcel incomes. Demand is 1 when the city has no jobs.
   - **Upkeep.** Σ value × `upkeepRate` of the parcel's zone, rounded once. Net = gross − upkeep. Resorts have no income or upkeep.
-- **District development (landmarks).** When `landmarkMinDistrictParcels` is set, an upgrade offer on an own parcel caps at the tower (level 3) unless the owner holds at least min(`landmarkMinDistrictParcels`, district size) parcels of that district; then the landmark (level 4) is offered as usual. Absent = no gate.
+- **Rezoning.** When `rezoneCostRate` is set, an `awaitBuild` on the player's own **zoned** parcel (landing on it, or right after taking it over) also lists `rezone {zone}` for each of the three other zones, if cash ≥ the cost = round(parcel value × `rezoneCostRate`). If no upgrade is affordable but a rezone is, the phase still opens with `maxLevel = level` (no builds; `rezone`/`skip` only). `rezone` pays the bank, changes the zone (level and value unchanged), emits `rezoned {from, to, cost}` and keeps `awaitBuild` with `rezoned: true` and `maxLevel` recomputed for the remaining cash (never below `level`); no second rezone in the same visit, while `build`/`skip` stay legal. Unzoned parcels (`needsZone`) and resorts can't be rezoned. Absent = no rezoning.
+- **District development (landmarks).** When `landmarkMinDistrictParcels` is set, an upgrade offer on an own parcel caps at the tower (level 3) unless at least min(`landmarkMinDistrictParcels`, district size) parcels of that district are owned — by anyone, the parcel itself included (a developed neighbourhood); then the landmark (level 4) is offered as usual. Absent = no gate.
 - **City fortune cards.** These effects only exist in city mode: outside it they are removed from the deck before the draw (so classic draws are unchanged). All amounts are rounded.
   - `cityBoom {multiplier}`: collect `multiplier` × your current city gross income (as in `cityStatsOf`) from the bank.
   - `smogFine {perUnit}`: pay `perUnit` × your industrial units to the bank (like `payCash`: liquidation, then bankruptcy, if short). Nothing happens with no industrial units.

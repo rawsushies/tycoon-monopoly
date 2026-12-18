@@ -263,8 +263,9 @@ export function makeLogoTexture(): CanvasTexture {
       ctx.fillText(text, 0, 0);
       ctx.restore();
     };
-    word("Dice", 120, 150, "#ff5f8f", "#c92a5e", -0.03);
-    word("Dynasty", 270, 140, "#ffbf1f", "#d48a00", -0.05);
+    word("Dice", 98, 128, "#ff5f8f", "#c92a5e", -0.03);
+    word("Dynasty", 228, 122, "#ffbf1f", "#d48a00", -0.05);
+    word("CITY TYCOON", 334, 58, "#8a5cf6", "#5b34c4", -0.04);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;

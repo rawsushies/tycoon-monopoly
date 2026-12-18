@@ -38,3 +38,24 @@ export function chooseBotAction(state: GameState, level: BotLevel): Action {
 export function botDelayMs(level: BotLevel): number {
   return bots.botDelayMs(level);
 }
+
+export type Personality = bots.Personality;
+
+/**
+ * A bot's personality, which the bots derive from the match seed and the seat. Works before the
+ * match exists (setup screen) from just the seed and the player ids.
+ */
+export function botPersonality(seed: number, playerIds: readonly PlayerId[], playerId: PlayerId): Personality {
+  const stub = { seed, players: playerIds.map((id) => ({ id })) } as unknown as GameState;
+  return bots.personalityOf(stub, playerId);
+}
+
+export const PERSONALITY_INFO: Record<Personality, { label: string; blurb: string }> = {
+  mayor: { label: "Mayor", blurb: "homes & parks" },
+  merchant: { label: "Merchant", blurb: "shops first" },
+  industrialist: { label: "Industrialist", blurb: "smoky works" },
+  shark: { label: "Shark", blurb: "takeovers" },
+};
+
+/** Fee to rezone an owned, zoned parcel, or null when it can't be rezoned at all. */
+export const rezoneCost = (state: GameState, tile: TileIndex): number | null => engine.rezoneCost(state, tile);

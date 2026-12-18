@@ -6,12 +6,27 @@ import { SetupScreen } from "./components/SetupScreen";
 import { TitleScreen } from "./components/TitleScreen";
 import { isFixtureVariant, makeFixture } from "./dev/fixtures";
 import { ENGINE_READY, BOTS_READY } from "./game/engineAdapter";
-import { useGameStore } from "./game/store";
+import { selectIdle, useGameStore } from "./game/store";
 
 declare global {
   interface Window {
     /** Debug / e2e hook: read-only snapshot of the match. */
-    __dd?: () => { round: number; phase: string; current: number; winner: string | null; engine: boolean; bots: boolean } | null;
+    __dd?: () => {
+      round: number;
+      phase: string;
+      current: number;
+      winner: string | null;
+      reason: string | null;
+      engine: boolean;
+      bots: boolean;
+      /** The seat to act is the human. */
+      human: boolean;
+      /** No animation pending: the UI accepts input. */
+      idle: boolean;
+      speed: string;
+      cash: number[];
+      lastError: string | null;
+    } | null;
   }
 }
 
@@ -23,9 +38,23 @@ export function App() {
     const variant = new URLSearchParams(window.location.search).get("fixture");
     if (isFixtureVariant(variant)) useGameStore.getState().loadState(makeFixture(variant));
     window.__dd = () => {
-      const g = useGameStore.getState().game;
+      const s = useGameStore.getState();
+      const g = s.game;
       return g
-        ? { round: g.round, phase: g.phase.type, current: g.current, winner: g.winner?.playerId ?? null, engine: ENGINE_READY, bots: BOTS_READY }
+        ? {
+            round: g.round,
+            phase: g.phase.type,
+            current: g.current,
+            winner: g.winner?.playerId ?? null,
+            reason: g.winner?.reason ?? null,
+            engine: ENGINE_READY,
+            bots: BOTS_READY,
+            human: !g.players[g.current]?.isBot,
+            idle: selectIdle(s),
+            speed: s.speed,
+            cash: g.players.map((p) => p.cash),
+            lastError: s.lastError,
+          }
         : null;
     };
   }, []);

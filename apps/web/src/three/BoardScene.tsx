@@ -18,6 +18,7 @@ import { Particles } from "./Particles";
 import { buildTileModels } from "./tileModels";
 import { Token } from "./Token";
 import { CityLife } from "./CityLife";
+import { CityTraffic } from "./CityTraffic";
 import { ZoneWindowGlow } from "./ZoneBuildings";
 import { Districts } from "./Districts";
 
@@ -127,6 +128,7 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
       <OwnerGlowPulse motion={motion} />
       <ZoneWindowGlow />
       <CityLife tiles={tiles} />
+      <CityTraffic tiles={tiles} sideLength={game.map.sideLength} />
       {tier > 0 && <Particles />}
       <Celebrations positionOf={positionOf} />
     </>

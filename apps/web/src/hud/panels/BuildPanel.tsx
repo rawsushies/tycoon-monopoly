@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import type { GameState, Phase, PlayerId, TileIndex, Zone } from "@dd/engine";
+import type { Action, GameState, Phase, PlayerId, TileIndex, Zone } from "@dd/engine";
 import { ZoneIcon } from "../../components/ZoneIcon";
 import { adjacentParcels, cityStatsOf, parcelIncome, ZONE_INFO, ZONES } from "../../game/city";
-import { buildCost, tollFor } from "../../game/engineAdapter";
+import { buildCost, rezoneCost, tollFor } from "../../game/engineAdapter";
 import { formatMoney } from "../../game/format";
 import { levelName } from "../../game/labels";
 import { findLegal } from "../../game/selectors";
@@ -39,6 +39,9 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
   const [picked, setPicked] = useState<Zone | null>(null);
   const zone: Zone | undefined = needsZone ? (picked ?? suggested ?? undefined) : prop?.zone;
   const skip = findLegal(legal, "skip");
+  const rezones = legal.filter((a): a is Extract<Action, { type: "rezone" }> => a.type === "rezone");
+  const rezoneFee = rezones.length > 0 ? rezoneCost(game, phase.tile) : null;
+  const [rezoneOpen, setRezoneOpen] = useState(false);
 
   const options = [];
   for (let level = phase.minLevel; level <= phase.maxLevel; level++) {
@@ -83,6 +86,41 @@ export function BuildPanel({ game, me, legal, act, phase }: PanelProps & { phase
               </button>
             );
           })}
+        </div>
+      )}
+      {rezones.length > 0 && rezoneFee !== null && (
+        <div className={`rezone${rezoneOpen ? " is-open" : ""}`}>
+          <button
+            type="button"
+            className="rezone__toggle"
+            aria-expanded={rezoneOpen}
+            onClick={() => setRezoneOpen(!rezoneOpen)}
+            data-testid="rezone-toggle"
+          >
+            Rezone <span className="rezone__cost">{formatMoney(rezoneFee)}</span>
+            <span aria-hidden="true">{rezoneOpen ? "▴" : "▾"}</span>
+          </button>
+          {rezoneOpen && (
+            <div className="rezone__zones" role="group" aria-label={`Rezone ${tile?.name ?? "parcel"} for ${formatMoney(rezoneFee)}`}>
+              {rezones.map((a) => {
+                const info = ZONE_INFO[a.zone];
+                return (
+                  <button
+                    key={a.zone}
+                    type="button"
+                    className={`zone-card zone-card--mini zone-card--${a.zone}`}
+                    style={{ ["--zc" as string]: info.color, ["--zi" as string]: info.ink }}
+                    onClick={() => act(a)}
+                    title={`${info.label}: ${info.effect}`}
+                    data-testid={`rezone-${a.zone}`}
+                  >
+                    <ZoneIcon zone={a.zone} size={18} />
+                    <span className="zone-card__name">{info.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
       {needsZone && zone && <p className="zone-picker__hint">{ZONE_INFO[zone].label}: {ZONE_INFO[zone].effect}</p>}

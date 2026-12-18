@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Outlines, Sparkles } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group, MeshToonMaterial } from "three";
@@ -240,15 +240,44 @@ function Landmark({ color, outline, animate, sparkles }: { color: string; outlin
  * Chunky toy building for a property level, in the owner's colour. Pops when the level
  * changes; flips round with a squash when the owner changes (takeover).
  */
+const SINK_S = 0.45;
+/** The new building starts rising while the old one is half sunk. */
+const RISE_DELAY_S = 0.3;
+
 export function Building({ level, color, animate, zone, landmark = level >= 4 }: BuildingProps) {
   const tier = useQuality((s) => s.tier);
   const ref = useRef<Group>(null);
-  const state = useRef({ level, color, zone, start: -1, flip: false });
+  const sinkRef = useRef<Group>(null);
+  const state = useRef({ level, color, zone, start: -1, flip: false, delay: 0 });
+  // Rezoning: the old zone's building stays mounted just long enough to sink into the lot.
+  const [old, setOld] = useState<{ zone: Zone; level: number } | null>(null);
+  const sinkStart = useRef(-1);
+  const lastZone = useRef(zone);
+  useEffect(() => {
+    const from = lastZone.current;
+    lastZone.current = zone;
+    if (!animate || !from || !zone || from === zone) return;
+    sinkStart.current = -1;
+    setOld({ zone: from, level });
+    const t = setTimeout(() => setOld(null), (SINK_S + 0.15) * 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a zone change starts the swap
+  }, [zone]);
   useFrame(({ clock }) => {
+    const sink = sinkRef.current;
+    if (sink && old) {
+      if (sinkStart.current < 0) sinkStart.current = clock.elapsedTime;
+      const k = Math.min(1, (clock.elapsedTime - sinkStart.current) / SINK_S);
+      const e = k * k;
+      sink.scale.set(1 - e * 0.25, Math.max(0.001, 1 - e), 1 - e * 0.25);
+      sink.position.y = -e * 0.05;
+      sink.rotation.z = Math.sin(clock.elapsedTime * 40) * 0.03 * (1 - k);
+    }
     const g = ref.current;
     if (!g) return;
     const st = state.current;
     if (st.level !== level || st.color !== color || st.zone !== zone) {
+      st.delay = st.zone && zone && st.zone !== zone ? RISE_DELAY_S : 0;
       st.flip = st.color !== color && st.level === level && st.zone === zone;
       st.level = level;
       st.color = color;
@@ -261,7 +290,11 @@ export function Building({ level, color, animate, zone, landmark = level >= 4 }:
       return;
     }
     const dur = st.flip ? 0.8 : 0.6;
-    const t = (clock.elapsedTime - st.start) / dur;
+    const t = (clock.elapsedTime - st.start - st.delay) / dur;
+    if (t < 0) {
+      g.scale.setScalar(0.001);
+      return;
+    }
     if (t >= 1) {
       st.start = -1;
       g.scale.setScalar(1);
@@ -276,9 +309,18 @@ export function Building({ level, color, animate, zone, landmark = level >= 4 }:
   const outline = tier >= 2;
   if (zone) {
     return (
-      <group ref={ref}>
-        <group scale={ZONE_SCALE}>
-          <ZoneBuilding zone={zone} level={level} color={color} landmark={landmark} animate={animate} />
+      <group>
+        {old && (
+          <group ref={sinkRef}>
+            <group scale={ZONE_SCALE}>
+              <ZoneBuilding zone={old.zone} level={old.level} color={color} landmark={landmark} animate={false} />
+            </group>
+          </group>
+        )}
+        <group ref={ref}>
+          <group scale={ZONE_SCALE}>
+            <ZoneBuilding zone={zone} level={level} color={color} landmark={landmark} animate={animate} />
+          </group>
         </group>
         {landmark && tier > 0 && <Sparkles count={8} scale={[0.9, 1.6, 0.9]} position={[0, 1.4, 0]} size={3.5} speed={animate ? 0.5 : 0} color="#fff1a8" />}
       </group>

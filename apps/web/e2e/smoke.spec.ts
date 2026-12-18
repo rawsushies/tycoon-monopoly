@@ -116,6 +116,11 @@ test("phone layout: compact HUD leaves the board the screen, next tiles fold out
   const tops = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   await expect(page.getByTestId("upcoming-strip")).toHaveCount(0);
+  // First-game tips fold into a pill beside the next-tiles pill; neither covers the other.
+  await expect(page.getByTestId("tip-toggle")).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("tip-toggle").click();
+  await expect(page.getByTestId("tip")).toBeVisible();
+  await expect(page.getByTestId("roll-button")).toBeVisible();
   await page.getByTestId("upcoming-toggle").click();
   await expect(page.getByTestId("upcoming-strip")).toBeVisible();
   await expect(page.getByTestId("roll-button")).toBeVisible();

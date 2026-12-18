@@ -164,6 +164,29 @@ describe("city mode bots", () => {
     if (res.ok) expect(cityStats(res.state, "p0").population).toBeGreaterThanOrEqual(before);
   });
 
+  it("rezones a polluting parcel in a residential district (normal/hard) but easy never rezones", () => {
+    // Tiles 4, 6, 7 form one district on the test map.
+    const base = setup(4, {
+      4: { zone: "industrial", level: 3 },
+      6: { zone: "residential", level: 3 },
+      7: { zone: "residential", level: 3 },
+    });
+    const s: GameState = {
+      ...base,
+      balance: { ...base.balance, city: { ...city, rezoneCostRate: 0.25 } },
+      phase: { type: "awaitBuild", tile: 4, minLevel: 4, maxLevel: 3 },
+    };
+    expect(getLegalActions(s).filter((a) => a.type === "rezone")).toHaveLength(3);
+    for (const level of ["hard", "normal"] as const) {
+      const a = choose(s, level);
+      expect(a.type).toBe("rezone");
+      const res = applyAction(s, a);
+      if (!res.ok) throw new Error(res.error);
+      expect(cityStats(res.state, "p0").net).toBeGreaterThan(cityStats(s, "p0").net);
+    }
+    expect(choose(s, "easy").type).toBe("skip");
+  });
+
   it("classic (no city config) states are unaffected: no zone on builds", () => {
     const classic = createGame({
       seed: 5,

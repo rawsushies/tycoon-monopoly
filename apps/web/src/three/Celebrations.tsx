@@ -152,6 +152,12 @@ export function Celebrations({ positionOf }: { positionOf: (tile: number) => [nu
           }
           break;
         }
+        case "rezoned": {
+          tilePos(e.tile, _a);
+          burst.confetti(_a.x, _a.y, _a.z, n(18), ["#c9bfb4", "#ffffff", colorOf(e.playerId)], 0.6);
+          if (!calm && isHuman(e.playerId)) focusOn(_a.x, _a.z);
+          break;
+        }
         case "zoned": {
           // The human's own zoning: a brief look at the new parcel, then back.
           tilePos(e.tile, _a);

@@ -6,7 +6,7 @@ const CITY: CityConfig = {
     residential: { tollMultiplier: 1, incomeRate: 0.025, upkeepRate: 0.005, population: 10, jobs: 0, pollution: 0, happiness: 0 },
     commercial: { tollMultiplier: 1.25, incomeRate: 0.045, upkeepRate: 0.005, population: 0, jobs: 8, pollution: 0, happiness: 0 },
     industrial: { tollMultiplier: 0.95, incomeRate: 0.05, upkeepRate: 0.008, population: 0, jobs: 12, pollution: 2, happiness: 0 },
-    civic: { tollMultiplier: 0.7, incomeRate: 0.01, upkeepRate: 0.004, population: 0, jobs: 0, pollution: 0, happiness: 6 },
+    civic: { tollMultiplier: 1, incomeRate: 0.01, upkeepRate: 0.004, population: 0, jobs: 0, pollution: 0, happiness: 6 },
   },
   baseHappiness: 50,
   adjacencyCivicHappiness: 2,
@@ -22,6 +22,8 @@ const CITY: CityConfig = {
   metropolisPopulation: 275,
   // District development: the landmark needs 2 parcels of the district (or all of a smaller one).
   landmarkMinDistrictParcels: 2,
+  // Rezoning an own parcel costs 25% of its invested value.
+  rezoneCostRate: 0.25,
   // Civic services: each own civic parcel doubles (× 1 + 1.0) the income of the district's other parcels.
   civicDistrictBonus: 1.0,
 };
@@ -66,6 +68,29 @@ const CITY: CityConfig = {
  *   zone mix R/C/I/civic    75/21/2/1 → 42/12/35/11   51/16/32/1 → 44/13/32/11   52/18/29/2 → 41/12/36/11
  *   landmarks / game        1.30 → 0.53           1.99 → 0.73           2.60 → 0.93
  * Open: 2p bankruptcy 35% (classic 2p is ~37%); mayor personality ~2 pp under fair. maxSteps hits 0.
+ *
+ * City Tycoon pass 4, 2026-12-18 — 4000 all-normal games, seeds 1..4000 (before = pass 3 above). Changes:
+ * rezoning (25% of value), civic service fees (civic earns its incomeRate), civic toll 0.7 → 1,
+ * landmark gate counts owned parcels of any owner, hard bots value city income in builds/takeovers:
+ *                          2p                    3p                    4p
+ *   turns median            34                    49                    62
+ *   bankruptcy              37.2                  25.6                  21.0
+ *   group monopoly          17.0                  21.7                  24.1
+ *   line monopoly           13.4                  14.5                  14.0
+ *   metropolis              13.7                  14.5                  14.1
+ *   turn limit               9.1                  12.7                  15.9
+ *   resort monopoly          9.6                  11.1                  11.0
+ *   seat spread (pp)         0.0                   0.6                   0.7
+ *   zone mix R/C/I/civic    42/11/32/16           44/12/28/16           41/11/33/16
+ *   landmarks / game (games) 0.89 (51%)           1.33 (67%)            1.79 (76%)
+ *   round-10 leader wins    70.5                  69.7                  72.3
+ *   city net / turn e/m/l   52K/122K/200K         53K/126K/205K         53K/132K/223K
+ * Exploit search (4p, 2000 games, one rotating seat forced to one zone, never rezoning; fair 25%):
+ *   residential 23.5 · commercial 27.8 · industrial 25.6 · civic 18.3 (civic was 10.0 before fees + toll 1).
+ * Bot ladder (4p, 2000 games, rotated): hard vs 3 normal 35.2% ±2.1; easy vs 3 normal 6.9% ±1.1.
+ * Open: 2p bankruptcy 37% (2p cash +300K tried: 36%); round-10 leader ~70% at every income level tried
+ * (upkeep ×2, income −25%, district ×1.3, underdog ×4, takeover ×1.25 all within ±1.5 pp) — it tracks
+ * the shorter city games, not city income: late income stays below the salary (no snowball).
  */
 export const defaultBalance: BalanceConfig = {
   startingCash: 1_500_000,

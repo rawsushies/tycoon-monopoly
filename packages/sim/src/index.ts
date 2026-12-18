@@ -1,11 +1,11 @@
 /**
  * @dd/sim — headless balance harness: bot-vs-bot matches on the real engine plus aggregate stats.
  */
-import type { BotLevel } from "@dd/engine";
+import type { BotLevel, Zone } from "@dd/engine";
 import { runMatch, seatLevels, type MatchOptions } from "./match";
 import { aggregate, type BatchStats, type MatchResult } from "./stats";
 
-export interface BatchOptions extends Omit<MatchOptions, "seed" | "levels"> {
+export interface BatchOptions extends Omit<MatchOptions, "seed" | "levels" | "forceZone"> {
   games: number;
   /** Seed of the first game; game i uses seed + i. */
   seed?: number;
@@ -16,6 +16,8 @@ export interface BatchOptions extends Omit<MatchOptions, "seed" | "levels"> {
    */
   rotateLevels?: boolean;
   onProgress?: (done: number, total: number) => void;
+  /** Exploit search: one seat (rotating by game: seat g % players) always zones this zone. */
+  forceZone?: Zone;
   /** Injectable for tests. */
   runMatch?: (opts: MatchOptions) => MatchResult;
 }
@@ -47,6 +49,7 @@ export function runBatch(opts: BatchOptions): BatchResult {
         balance: opts.balance,
         fortuneDeck: opts.fortuneDeck,
         maxSteps: opts.maxSteps,
+        ...(opts.forceZone ? { forceZone: { seat: g % opts.players, zone: opts.forceZone } } : {}),
       }),
     );
     opts.onProgress?.(g + 1, opts.games);

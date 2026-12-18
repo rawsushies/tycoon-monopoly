@@ -119,6 +119,12 @@ export function applyBeat(view: BoardView, beat: Beat, islandTile: TileIndex | n
       const prev = view.properties[e.tile] ?? { owner: e.playerId, level: 0, value: 0 };
       return { ...view, properties: { ...view.properties, [e.tile]: { ...prev, zone: e.zone } } };
     }
+    case "rezoned": {
+      addCash(cash, e.playerId, -e.cost);
+      const prev = view.properties[e.tile];
+      if (!prev) return { ...view, cash };
+      return { ...view, cash, properties: { ...view.properties, [e.tile]: { ...prev, zone: e.to } } };
+    }
     case "cityIncome":
       addCash(cash, e.playerId, e.net);
       return { ...view, cash };
@@ -196,6 +202,7 @@ const BASE_MS: Partial<Record<GameEvent["type"] | "hop" | "teleport", number>> =
   turnEnded: 120,
   gameOver: 600,
   zoned: 350,
+  rezoned: 1000,
   cityIncome: 650,
 };
 

@@ -29,12 +29,12 @@ function rand(i: number): number {
 /* ───────────────────────────── road ───────────────────────────── */
 
 export const ROAD_HALF = 3.28;
-const ROAD_R = 0.8;
-const ROAD_W = 0.36;
-const ROAD_Y = 0.098;
+export const ROAD_R = 0.8;
+export const ROAD_W = 0.36;
+export const ROAD_Y = 0.098;
 
 /** Point on a rounded-square loop at fraction u (0..1), anticlockwise seen from above. */
-function loopAt(u: number, half: number, r: number): [number, number] {
+export function loopAt(u: number, half: number, r: number): [number, number] {
   const L = 2 * (half - r);
   const A = (Math.PI * r) / 2;
   const seg = L + A;

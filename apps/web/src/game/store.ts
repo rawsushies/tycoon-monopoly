@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { Action, GameState } from "@dd/engine";
 import { applyAction, createMatch } from "./engineAdapter";
 import { describeEvent, type LogEntry } from "./describe";
-import { emitBeatShown, fxListForEvent, type Fx, type Toast } from "./fx";
+import { emitBeatShown, fortuneCardStyle, fxListForEvent, type Fx, type Toast } from "./fx";
 import { formatMoney } from "./format";
 import { loadSetup, playersFromSetup, resolveSeed, saveSetup, type MatchSetup } from "./setup";
 import { applyBeat, beatDuration, planBeats, viewFromState, type Beat, type BoardView, type Speed } from "./view";
@@ -29,7 +29,8 @@ interface GameStore {
   lastError: string | null;
 
   goTo: (screen: Screen) => void;
-  startMatch: (setup: MatchSetup) => void;
+  /** `seed` overrides the setup's (blank = random) seed, so a preview on the setup screen matches the match. */
+  startMatch: (setup: MatchSetup, seed?: number) => void;
   loadState: (state: GameState) => void;
   dispatch: (action: Action) => boolean;
   setSpeed: (speed: Speed) => void;
@@ -90,10 +91,31 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
     }
     if (event.type === "fortuneDrawn" && get().speed !== "skip") {
-      const toast: Toast = { id: uid++, title: event.card.title, text: event.card.text, tone: "fortune" };
+      const drawer = state.players.find((p) => p.id === event.playerId);
+      const style = fortuneCardStyle(event.card.effect);
+      const toast: Toast = {
+        id: uid++,
+        title: event.card.title,
+        text: event.card.text,
+        tone: "fortune",
+        art: style.art,
+        by: event.playerId,
+        kicker: drawer && drawer.isBot ? `${style.kicker} · ${drawer.name}` : style.kicker,
+      };
       patch.toasts = [...get().toasts, toast].slice(-3);
       const gen = generation;
-      setTimeout(() => gen === generation && get().dismissToast(toast.id), 2800);
+      setTimeout(() => gen === generation && get().dismissToast(toast.id), 3200);
+    }
+    // The card's money lands right after it is drawn: show the actual amount on the card.
+    if (event.type === "cashChanged" && event.reason === "fortune" && get().speed !== "skip") {
+      const toasts = patch.toasts ?? get().toasts;
+      const last = toasts[toasts.length - 1];
+      if (last?.tone === "fortune" && !last.outcome && last.by === event.playerId) {
+        const who = state.players.find((p) => p.id === event.playerId);
+        const amount = event.delta >= 0 ? `+${formatMoney(event.delta)}` : `−${formatMoney(-event.delta)}`;
+        const outcome = event.delta === 0 ? "Nothing to collect this time" : who && !who.isBot ? `${amount} for you` : `${amount} for ${who?.name ?? "them"}`;
+        patch.toasts = [...toasts.slice(0, -1), { ...last, outcome }];
+      }
     }
     set(patch);
   };
@@ -149,9 +171,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     goTo: (screen) => set({ screen }),
 
-    startMatch: (setup) => {
+    startMatch: (setup, seed) => {
       saveSetup(setup);
-      const game = createMatch(resolveSeed(setup.seed), playersFromSetup(setup));
+      const game = createMatch(setup.seed.trim() ? resolveSeed(setup.seed) : (seed ?? resolveSeed(setup.seed)), playersFromSetup(setup));
       get().loadState(game);
       set({ setup, log: [{ id: uid++, text: "Let the dice roll! Good luck, tycoons.", color: "#8a7fb0", round: 1 }] });
     },

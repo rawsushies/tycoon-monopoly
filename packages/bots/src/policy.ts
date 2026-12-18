@@ -7,7 +7,8 @@
  *           (risk of landing on rival tolls vs cash) and monopoly-distance awareness (win / block).
  */
 import type { Action, BotLevel, GameState, Phase, PlayerState, TileIndex } from "@dd/engine";
-import { cityStatsOf, isCityFortune, zoneUnits } from "@dd/engine";
+import type { CityStats } from "@dd/engine";
+import { applyAction, cityStatsOf, isCityFortune, zoneUnits } from "@dd/engine";
 import {
   acquisitionDelta,
   alivePlayers,
@@ -31,7 +32,7 @@ import {
   tollAt,
   tollFor,
 } from "./analysis";
-import { chooseZoneBuild, personalityOf, rivalMetropolisPressure } from "./city";
+import { chooseRezone, chooseZoneBuild, personalityOf, rivalMetropolisPressure } from "./city";
 
 type ActionOf<T extends Action["type"]> = Extract<Action, { type: T }>;
 type PhaseOf<T extends Phase["type"]> = Extract<Phase, { type: T }>;
@@ -346,13 +347,27 @@ const LUCK_HARD_ROUNDS_PER_CHARGE = 6;
 
 /** City mode: the level is chosen zone-agnostically, then the zone among that level's builds. */
 function decideBuild(ctx: Ctx, phase: PhaseOf<"awaitBuild">, legal: Action[]): Action | undefined {
+  // City mode: rezone first (the phase stays open), then build with the remaining cash.
+  const rezones = legal.filter(ofType("rezone"));
+  if (rezones.length > 0) {
+    const pick = chooseRezone(ctx.state, rezones, ctx.level, ctx.reserve);
+    if (pick) return pick;
+    legal = legal.filter((a) => a.type !== "rezone");
+  }
   const builds = legal.filter(ofType("build"));
   if (!builds.some((b) => b.zone)) return decideBuildLevel(ctx, phase, legal);
   const seen = new Set<number>();
-  const reps = builds.filter((b) => (seen.has(b.level) ? false : (seen.add(b.level), true)));
+  let reps = builds.filter((b) => (seen.has(b.level) ? false : (seen.add(b.level), true)));
+  // Hard: each level is represented by the zone it would pick, so the city lookahead is exact.
+  if (ctx.level === "hard")
+    reps = reps.map(
+      (r) =>
+        chooseZoneBuild(ctx.state, phase.tile, builds.filter((b) => b.level === r.level), "hard", ctx.rng) ?? r,
+    );
   const rest = legal.filter((a) => a.type !== "build");
   const pick = decideBuildLevel(ctx, phase, [...reps, ...rest]);
   if (!pick || pick.type !== "build") return pick;
+  if (ctx.level === "hard") return pick;
   const sameLevel = builds.filter((b) => b.level === pick.level);
   return chooseZoneBuild(ctx.state, phase.tile, sameLevel, ctx.level, ctx.rng) ?? pick;
 }
@@ -406,6 +421,14 @@ function decideBuildLevel(
     return cityTollAtLevel(state, tile, lvl) - tollOwnedNow;
   };
   const strategicMoney = delta ? (delta.selfGain + delta.blockGain) * ctx.unit : 0;
+  const before = state.balance.city ? cityStatsOf(state, me.id) : null;
+  // City mode: the per-turn city income (and metropolis progress) the build adds over the horizon.
+  const cityGain = (a: Action): number => {
+    if (!before) return 0;
+    const res = applyAction(state, a);
+    if (!res.ok) return 0;
+    return cityValue(ctx, before, cityStatsOf(res.state, me.id));
+  };
   // Future tolls rise with late escalation; value the income at the average upcoming rate.
   const late = futureTollFactor(state, 10) / Math.max(1e-9, futureTollFactor(state, 1));
   const pos = me.position;
@@ -414,6 +437,7 @@ function decideBuildLevel(
     const after = me.cash - o.cost;
     return (
       strategicMoney +
+      cityGain(o.a) +
       tollAfter(o.a.level) * late * visits * 0.5 -
       nextRollRisk(ctx, pos, after, o.cost) -
       reservePenalty(ctx, after)
@@ -422,6 +446,26 @@ function decideBuildLevel(
   const best = argMax(options, score);
   if (!best) return skip;
   return score(best) >= skipScore || !skip ? best.a : skip;
+}
+
+/** Turns of city income left for the bot (rounds to the limit, capped). */
+function cityHorizon(ctx: Ctx): number {
+  return Math.max(1, Math.min(CITY_HORIZON_CAP, ctx.state.balance.turnLimit - ctx.state.round + 1));
+}
+const CITY_HORIZON_CAP = 15;
+
+/** Money value of moving the bot's city from `before` to `after` (net income over the horizon, metropolis progress). */
+function cityValue(ctx: Ctx, before: CityStats, after: CityStats): number {
+  const city = ctx.state.balance.city;
+  if (!city) return 0;
+  let v = (after.net - before.net) * cityHorizon(ctx);
+  const mp = city.metropolisPopulation ?? 0;
+  if (mp) {
+    const start = ctx.state.balance.startingCash;
+    if (after.population >= mp) v += 10 * start;
+    else v += ((after.population - before.population) / mp) * start * (0.5 + 2 * (after.population / mp));
+  }
+  return v;
 }
 
 function resortIncomeNow(ctx: Ctx): number {
@@ -471,7 +515,18 @@ function decideTakeover(
   const toll = tollAt(state, phase.tile);
   const visits = expectedVisits(ctx);
   const rivals = Math.max(1, alivePlayers(state).length - 1);
+  // City mode: income we gain plus income (and metropolis progress) the rival loses.
+  let cityDelta = 0;
+  const prop = state.properties[phase.tile];
+  if (state.balance.city && prop) {
+    const res = applyAction(state, take);
+    if (res.ok) {
+      cityDelta += cityValue(ctx, cityStatsOf(state, me.id), cityStatsOf(res.state, me.id));
+      cityDelta += 0.5 * cityValue(ctx, cityStatsOf(res.state, prop.owner), cityStatsOf(state, prop.owner));
+    }
+  }
   const takeScore =
+    cityDelta +
     (d.selfGain + d.blockGain) * ctx.unit +
     toll * (visits + visits / rivals) * 0.25 -
     (phase.price - value) * 2 - // cash handed to a rival counts against us twice

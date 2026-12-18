@@ -1,6 +1,6 @@
 /** CLI argument parsing for `pnpm sim` (node:util parseArgs, no deps). */
 import { parseArgs } from "node:util";
-import type { BotLevel } from "@dd/engine";
+import type { BotLevel, Zone } from "@dd/engine";
 import { DEFAULT_MAX_STEPS } from "./match";
 
 export interface CliOptions {
@@ -17,6 +17,8 @@ export interface CliOptions {
   /** Balance overrides, `key=value` (see overrides.ts). */
   set: string[];
   help: boolean;
+  /** Exploit search: one rotating seat always zones this zone. */
+  forceZone?: Zone;
 }
 
 export const USAGE = `Usage: pnpm sim -- [options]
@@ -32,9 +34,12 @@ export const USAGE = `Usage: pnpm sim -- [options]
   --set <k=v>        override a balance field (repeatable; JSON values), e.g.
                      --set maxLevelOnPurchase=3 --set 2.groupMonopolyCount=2
                      --set 'lateTollEscalation={"startRound":18,"perRound":0.1}'
+  --force-zone <z>   exploit search: one seat (rotating by game) always zones z
+                     (residential, commercial, industrial, civic) and never rezones
   --json             print machine-readable JSON instead of a table
   -h, --help         show this help`;
 
+const ZONE_NAMES: readonly Zone[] = ["residential", "commercial", "industrial", "civic"];
 const LEVELS: readonly BotLevel[] = ["easy", "normal", "hard"];
 
 function int(
@@ -70,6 +75,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
       "no-rotate": { type: "boolean" },
       compare: { type: "boolean", default: false },
       set: { type: "string", multiple: true },
+      "force-zone": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -82,6 +88,9 @@ export function parseCliArgs(argv: string[]): CliOptions {
     if (!LEVELS.includes(l as BotLevel))
       throw new Error(`unknown bot level "${l}" (expected ${LEVELS.join(", ")})`);
   }
+  const forceZone = values["force-zone"];
+  if (forceZone !== undefined && !ZONE_NAMES.includes(forceZone as Zone))
+    throw new Error(`unknown zone "${forceZone}" (expected ${ZONE_NAMES.join(", ")})`);
   const players = int("players", values.players, 4, 2, 4);
   if (levels.length > players && !values.compare)
     throw new Error(`--levels lists ${levels.length} levels for ${players} players`);
@@ -97,5 +106,6 @@ export function parseCliArgs(argv: string[]): CliOptions {
     compare: values.compare ?? false,
     set: values.set ?? [],
     help: values.help ?? false,
+    ...(forceZone ? { forceZone: forceZone as Zone } : {}),
   };
 }

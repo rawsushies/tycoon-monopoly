@@ -278,16 +278,17 @@ describe("district development: landmark gate", () => {
     expect(gated(undefined, { 4: tower }).phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 4, maxLevel: 4 });
   });
 
-  it("gate 2: the landmark needs a second parcel of the district", () => {
-    const lone = gated(2, { 4: tower, 6: { owner: "b", zone: "residential" } });
+  it("gate 2: the landmark needs a second owned parcel of the district (any owner)", () => {
+    const lone = gated(2, { 4: tower, 1: { owner: "a", zone: "residential" } });
     expect(lone.phase.type).not.toBe("awaitBuild");
     expect(lone.current).toBe(1);
     expect(gated(2, { 4: tower, 7: { owner: "a", zone: "civic" } }).phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 4, maxLevel: 4 });
+    expect(gated(2, { 4: tower, 6: { owner: "b", zone: "residential" } }).phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 4, maxLevel: 4 });
   });
 
   it("the gate is capped at the district size; lower levels are unaffected", () => {
-    expect(gated(9, { 4: tower, 6: { owner: "a" }, 7: { owner: "a" } }).phase).toMatchObject({ type: "awaitBuild", minLevel: 4 });
-    expect(gated(9, { 4: tower, 6: { owner: "a" } }).phase.type).not.toBe("awaitBuild");
+    expect(gated(9, { 4: tower, 6: { owner: "b" }, 7: { owner: "a" } }).phase).toMatchObject({ type: "awaitBuild", minLevel: 4 });
+    expect(gated(9, { 4: tower, 6: { owner: "b" } }).phase.type).not.toBe("awaitBuild");
     expect(gated(9, { 4: { ...tower, level: 1 } }).phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 2, maxLevel: 3 });
   });
 });
@@ -305,6 +306,17 @@ describe("civic services: district income bonus", () => {
     const full = civ({ 4: { owner: "a", zone: "industrial" }, 6: { owner: "a", zone: "civic" }, 7: { owner: "a", zone: "civic" } });
     expect(parcelIncome(full, 4)).toBe(52_000);
     expect(parcelIncome(full, 6)).toBe(0);
+  });
+});
+
+describe("civic service fees", () => {
+  it("a civic parcel earns price × incomeRate × units × district factor, no other modifiers", () => {
+    const fees = { ...TEST_CITY, civicDistrictBonus: 0.5, zones: { ...TEST_CITY.zones, civic: { ...TEST_CITY.zones.civic, incomeRate: 0.05 } } };
+    const s = (props: Props) => setup(cityGame(2, { balance: { city: fees } }), { props });
+    // 130K × 0.05 × 2 units
+    expect(parcelIncome(s({ 4: { owner: "a", zone: "civic", level: 1 }, 6: { owner: "a", zone: "civic" } }), 4)).toBe(13_000);
+    // whole mixed district: × 2
+    expect(parcelIncome(s({ 4: { owner: "a", zone: "civic", level: 1 }, 6: { owner: "a", zone: "civic" }, 7: { owner: "a", zone: "residential" } }), 4)).toBe(26_000);
   });
 });
 
@@ -343,5 +355,74 @@ describe("city fortune cards", () => {
       const r = roll(setup(game(2, { deck, seed }), { at: 0, dice: [1, 2] }));
       expect(r.events.find((e) => e.type === "fortuneDrawn")).toMatchObject({ card: { id: "cash" } });
     }
+  });
+});
+
+describe("rezoning", () => {
+  const RZ: CityConfig = { ...TEST_CITY, rezoneCostRate: 0.2 };
+  const land = (props: Props, cash?: number, city: CityConfig = RZ) =>
+    roll(setup(cityGame(2, { balance: { city } }), { at: 0, dice: [1, 3], props, cash })).state;
+  const ind = { owner: "a" as const, zone: "industrial" as const, value: 130_000 };
+  const rezones = (s: GameState) => getLegalActions(s).filter((a) => a.type === "rezone");
+
+  it("lists a rezone to each other zone after the builds and before skip", () => {
+    const s = land({ 4: ind });
+    expect(s.phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 1, maxLevel: 3 });
+    const legal = getLegalActions(s);
+    expect(rezones(s)).toEqual([
+      { type: "rezone", playerId: "a", zone: "residential" },
+      { type: "rezone", playerId: "a", zone: "commercial" },
+      { type: "rezone", playerId: "a", zone: "civic" },
+    ]);
+    expect(legal.at(-1)).toEqual({ type: "skip", playerId: "a" });
+    expect(legal.map((a) => a.type).slice(-4)).toEqual(["rezone", "rezone", "rezone", "skip"]);
+  });
+
+  it("pays the bank, changes the zone, emits `rezoned` and keeps building open (once per visit)", () => {
+    const s = deepFreeze(land({ 4: ind }, 400_000));
+    expect(applyAction(s, { type: "rezone", playerId: "a", zone: "industrial" }).ok).toBe(false);
+    expect(applyAction(s, { type: "rezone", playerId: "a", zone: "farm" as never }).ok).toBe(false);
+    const { state, events } = act(s, { type: "rezone", playerId: "a", zone: "commercial" });
+    expect(events).toEqual([{ type: "rezoned", playerId: "a", tile: 4, from: "industrial", to: "commercial", cost: 26_000 }]);
+    expect(state.players[0]!.cash).toBe(374_000);
+    expect(state.properties[4]).toEqual({ owner: "a", level: 0, value: 130_000, zone: "commercial" });
+    // 374K no longer covers the tower (390K): maxLevel is recomputed.
+    expect(state.phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 1, maxLevel: 2, rezoned: true });
+    expect(rezones(state)).toEqual([]);
+    expect(getLegalActions(state)).toContainEqual({ type: "build", playerId: "a", level: 2 });
+    const built = act(state, { type: "build", playerId: "a", level: 2 });
+    expect(built.state.properties[4]).toMatchObject({ zone: "commercial", level: 2 });
+    expect(act(state, { type: "skip", playerId: "a" }).state.current).toBe(1);
+  });
+
+  it("opens the phase for a rezone alone when no upgrade is possible (landmark or no cash for a level)", () => {
+    const lm = land({ 4: { ...ind, level: 4, value: 650_000 } });
+    expect(lm.phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 5, maxLevel: 4 });
+    expect(getLegalActions(lm).map((a) => a.type)).toEqual(["rezone", "rezone", "rezone", "skip"]);
+    const poor = land({ 4: ind }, 30_000);
+    expect(poor.phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 1, maxLevel: 0 });
+    const after = act(poor, { type: "rezone", playerId: "a", zone: "civic" }).state;
+    expect(after.phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 1, maxLevel: 0, rezoned: true });
+    expect(getLegalActions(after)).toEqual([{ type: "skip", playerId: "a" }]);
+  });
+
+  it("not offered when unaffordable, unzoned, disabled, or on a rival's parcel", () => {
+    expect(land({ 4: ind }, 20_000).current).toBe(1);
+    expect(rezones(land({ 4: { owner: "a", value: 130_000 } }))).toEqual([]);
+    const off = land({ 4: ind }, undefined, TEST_CITY);
+    expect(off.phase.type).toBe("awaitBuild");
+    expect(rezones(off)).toEqual([]);
+    expect(applyAction(off, { type: "rezone", playerId: "a", zone: "civic" }).ok).toBe(false);
+    expect(land({ 4: { ...ind, level: 4, value: 650_000 } }, undefined, TEST_CITY).current).toBe(1);
+    const rival = land({ 4: { ...ind, owner: "b" } });
+    expect(rival.phase.type).toBe("awaitTakeover");
+    expect(rezones(rival)).toEqual([]);
+  });
+
+  it("is offered right after a takeover", () => {
+    const r = land({ 4: { owner: "b", level: 1, value: 195_000, zone: "commercial" } });
+    const t = act(r, { type: "takeover", playerId: "a" }).state;
+    expect(t.phase).toMatchObject({ type: "awaitBuild", tile: 4 });
+    expect(rezones(t)).toHaveLength(3);
   });
 });
