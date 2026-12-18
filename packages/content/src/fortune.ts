@@ -12,5 +12,8 @@ export const fortuneDeck: FortuneCard[] = [
   { id: "flight", title: "Free Flight", text: "Head to the Jet Port.", effect: { type: "goToJetport" } },
   { id: "scooter", title: "Scooter Boost", text: "Move forward 3 tiles.", effect: { type: "moveSteps", steps: 3 } },
   { id: "detour", title: "Wrong Turn", text: "Move back 2 tiles.", effect: { type: "moveSteps", steps: -2 } },
+  { id: "zoning-grant", title: "Zoning Board Grant", text: "The council loves your plans. Collect 120K.", effect: { type: "gainCash", amount: 120_000 } },
+  { id: "ribbon", title: "Ribbon Cutting", text: "Your new plaza opens. Every rival sends 40K in congratulations.", effect: { type: "collectFromEach", amount: 40_000 } },
+  { id: "permit-fee", title: "Permit Paperwork", text: "Building permits pile up. Pay 80K in fees.", effect: { type: "payCash", amount: 80_000 } },
   { id: "renovate", title: "Renovation Grant", text: "Upgrade one of your cities for free.", effect: { type: "freeUpgrade" } },
 ];

@@ -30,6 +30,7 @@ import {
   tollAt,
   tollFor,
 } from "./analysis";
+import { chooseZoneBuild, personalityOf, rivalMetropolisPressure } from "./city";
 
 type ActionOf<T extends Action["type"]> = Extract<Action, { type: T }>;
 type PhaseOf<T extends Phase["type"]> = Extract<Phase, { type: T }>;
@@ -71,6 +72,14 @@ function argMax<T>(items: readonly T[], score: (x: T) => number): T | undefined 
 /** Cash reserve kept after voluntary spending, per level. */
 export function reserveFor(state: GameState, me: PlayerState, level: BotLevel): number {
   const start = state.balance.startingCash;
+  // City income arrives every turn, so a bot with a running city needs a smaller buffer.
+  const k = state.balance.city ? CITY_RESERVE_FACTOR : 1;
+  return k * baseReserve(state, me, level, start);
+}
+
+const CITY_RESERVE_FACTOR = 0.8;
+
+function baseReserve(state: GameState, me: PlayerState, level: BotLevel, start: number): number {
   switch (level) {
     case "easy":
       return Math.max(0.05 * start, 0.5 * maxRivalTollInReach(state, me.id, me.position));
@@ -329,7 +338,24 @@ const LUCK_NORMAL_THRESHOLD = 0.2;
 const LUCK_HARD_THRESHOLD = 0.08;
 const LUCK_HARD_ROUNDS_PER_CHARGE = 6;
 
+/** City mode: the level is chosen zone-agnostically, then the zone among that level's builds. */
 function decideBuild(ctx: Ctx, phase: PhaseOf<"awaitBuild">, legal: Action[]): Action | undefined {
+  const builds = legal.filter(ofType("build"));
+  if (!builds.some((b) => b.zone)) return decideBuildLevel(ctx, phase, legal);
+  const seen = new Set<number>();
+  const reps = builds.filter((b) => (seen.has(b.level) ? false : (seen.add(b.level), true)));
+  const rest = legal.filter((a) => a.type !== "build");
+  const pick = decideBuildLevel(ctx, phase, [...reps, ...rest]);
+  if (!pick || pick.type !== "build") return pick;
+  const sameLevel = builds.filter((b) => b.level === pick.level);
+  return chooseZoneBuild(ctx.state, phase.tile, sameLevel, ctx.level, ctx.rng) ?? pick;
+}
+
+function decideBuildLevel(
+  ctx: Ctx,
+  phase: PhaseOf<"awaitBuild">,
+  legal: Action[],
+): Action | undefined {
   const { state, me, level, rng } = ctx;
   const tile = phase.tile;
   const skip = legal.find(ofType("skip"));
@@ -414,6 +440,17 @@ function decideTakeover(
 
   const d = acquisitionDelta(state, me.id, phase.tile);
   if (d.wins) return take;
+
+  if (state.balance.city) {
+    const pers = personalityOf(state, me.id);
+    const prop = state.properties[phase.tile];
+    const mp = state.balance.city.metropolisPopulation ?? 0;
+    // Block a rival racing for metropolis by grabbing their residential parcels.
+    if (mp && prop?.zone === "residential" && rivalMetropolisPressure(state, me.id) >= 0.6)
+      if (after >= 0.5 * ctx.reserve) return take;
+    // Sharks buy rival parcels whenever it leaves a safe cushion.
+    if (pers === "shark" && after >= 1.2 * ctx.reserve) return take;
+  }
 
   if (level === "normal") {
     if ((d.completesSet || d.blockGain >= 50) && after >= 0.5 * ctx.reserve) return take;

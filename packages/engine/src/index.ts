@@ -21,4 +21,9 @@ export {
   tollEscalationOf,
   lineTiles,
   monopolyOf,
+  adjacentParcels,
+  cityStatsOf,
+  isCityMode,
+  parcelIncome,
+  ZONES,
 } from "./engine";

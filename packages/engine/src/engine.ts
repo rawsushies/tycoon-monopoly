@@ -10,14 +10,15 @@ import { moveSteps, offerUpgrade, resolveTile, rollDice, sendToIsland, teleport 
 import { buildCost, levelCost } from "./rules";
 import { addCash, cloneState, cur, emit, playerById, tileAt, type Ctx } from "./state";
 import { continueTurn } from "./turn";
-import type { Action, ApplyResult, GameConfig, GameState, PlayerState, RollBias } from "./types";
-import { checkWin } from "./win";
+import type { Action, ApplyResult, GameConfig, GameState, PlayerState, RollBias, Zone } from "./types";
+import { checkMetropolis, checkWin } from "./win";
 import { seedToRng } from "./rng";
 
 export { getLegalActions } from "./legal";
 export { buildCost, canBeTakenOver, netWorth, sideOf, takeoverPrice, tollFor, underdogOf } from "./rules";
 export { mergeBalance, tollEscalation, tollEscalationOf } from "./balance";
 export { lineTiles, monopolyOf } from "./win";
+export { adjacentParcels, cityStatsOf, isCityMode, parcelIncome, ZONES } from "./city";
 
 /**
  * Build initial state; phase = awaitRoll for players[0], round 1. Emits nothing (UI may show gameStarted).
@@ -74,6 +75,8 @@ export function applyAction(state: GameState, action: Action): ApplyResult {
     if (error) return { ok: false, error };
     const ctx: Ctx = { s: cloneState(state), events: [] };
     handle(ctx, action);
+    // City mode: free upgrades (start landing, fortune) can also complete a metropolis.
+    checkMetropolis(ctx);
     return { ok: true, state: ctx.s, events: ctx.events };
   } catch (e) {
     // Should be unreachable for any input; never let a malformed state escape as a throw.
@@ -95,7 +98,7 @@ function handle(ctx: Ctx, action: Action): void {
       s.phase = { type: "awaitRoll" };
       return;
     case "build":
-      if (phase.type === "awaitBuild") handleBuild(ctx, phase.tile, action.level);
+      if (phase.type === "awaitBuild") handleBuild(ctx, phase.tile, action.level, phase.needsZone ? action.zone : undefined);
       return;
     case "takeover":
       if (phase.type === "awaitTakeover") handleTakeover(ctx, phase.tile, phase.price);
@@ -157,7 +160,7 @@ function handleRoll(ctx: Ctx, bias?: RollBias): void {
   resolveTile(ctx);
 }
 
-function handleBuild(ctx: Ctx, tile: number, level: number): void {
+function handleBuild(ctx: Ctx, tile: number, level: number, zone?: Zone): void {
   const s = ctx.s;
   const p = cur(ctx);
   const def = tileAt(s, tile)!;
@@ -168,6 +171,10 @@ function handleBuild(ctx: Ctx, tile: number, level: number): void {
   p.cash -= total;
   const prop = existing ?? { owner: p.id, level: 0, value: 0 };
   s.properties[tile] = prop;
+  if (zone) {
+    prop.zone = zone;
+    emit(ctx, { type: "zoned", playerId: p.id, tile, zone });
+  }
   for (let l = from + 1; l <= level; l++) {
     const cost = levelCost(s, price, l);
     prop.value += cost;

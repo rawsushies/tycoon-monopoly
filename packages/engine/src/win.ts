@@ -1,4 +1,5 @@
 /** Win conditions. */
+import { reachedMetropolis } from "./city";
 import { netWorth } from "./rules";
 import { emit, type Ctx } from "./state";
 import type { GameState, PlayerId, WinReason } from "./types";
@@ -75,7 +76,7 @@ export function checkWin(ctx: Ctx): boolean {
   for (let i = 0; i < n; i++) {
     const p = s.players[(s.current + i) % n]!;
     if (p.bankrupt) continue;
-    const reason = monopolyOf(s, p.id);
+    const reason = monopolyOf(s, p.id) ?? (reachedMetropolis(s, p.id) ? "metropolis" : null);
     if (reason) {
       declareWinner(ctx, p.id, reason);
       return true;
@@ -93,4 +94,19 @@ export function finishByTurnLimit(ctx: Ctx): void {
     if (!best || worth > best.worth) best = { id: p.id, worth };
   }
   if (best) declareWinner(ctx, best.id, "turnLimit");
+}
+
+/** City mode: declare a metropolis win if any live player has reached the population target. */
+export function checkMetropolis(ctx: Ctx): boolean {
+  const s = ctx.s;
+  if (s.winner || !s.balance.city?.metropolisPopulation) return s.winner !== null;
+  const n = s.players.length;
+  for (let i = 0; i < n; i++) {
+    const p = s.players[(s.current + i) % n]!;
+    if (!p.bankrupt && reachedMetropolis(s, p.id)) {
+      declareWinner(ctx, p.id, "metropolis");
+      return true;
+    }
+  }
+  return false;
 }

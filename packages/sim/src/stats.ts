@@ -1,5 +1,5 @@
 /** Pure aggregation of match results into balance statistics (no engine needed). */
-import type { BotLevel, PlayerId, WinReason } from "@dd/engine";
+import type { BotLevel, PlayerId, WinReason, Zone } from "@dd/engine";
 
 export type MatchEndReason = WinReason | "maxSteps";
 
@@ -25,6 +25,16 @@ export interface MatchResult {
   finalNetWorths: number[];
   /** Bot level per seat. */
   levels: BotLevel[];
+  /** City mode only: */
+  city?: {
+    /** Final population per seat (0 for bankrupt players). */
+    population: number[];
+    /** Parcels per zone owned by live players at the end. */
+    zones: Record<Zone, number>;
+    /** Sum of `cityIncome.net` and number of settlements (for avg income per turn). */
+    incomeNet: number;
+    incomeTurns: number;
+  };
 }
 
 /** A proportion in % with its 95% confidence half-width in percentage points. */
@@ -97,6 +107,17 @@ export interface BatchStats {
   turnLimitMarginPct: number;
   /** Turn-limit games decided by less than 10% of the winner's net worth. */
   turnLimitClose: Rate;
+  /** City mode only (absent for classic games). */
+  city?: {
+    /** Average winner / all-seat final population. */
+    avgWinnerPopulation: number;
+    avgPopulation: number;
+    /** Zone → % of parcels held at the end. */
+    zoneMix: Record<Zone, number>;
+    /** Average net city income per player turn. */
+    avgIncomePerTurn: number;
+    metropolis: Rate;
+  };
 }
 
 const round1 = (x: number): number => Math.round(x * 10) / 10;
@@ -191,6 +212,45 @@ export function aggregate(results: MatchResult[]): BatchStats {
     margins.push(first > 0 ? (100 * (first - (sorted[1] ?? 0))) / first : 0);
   }
 
+  const cityResults = results.filter((r) => r.city);
+  let city: BatchStats["city"];
+  if (cityResults.length > 0) {
+    const zoneTotals: Record<Zone, number> = { residential: 0, commercial: 0, industrial: 0, civic: 0 };
+    let parcels = 0;
+    let popSum = 0;
+    let popN = 0;
+    let winPop = 0;
+    let winN = 0;
+    let net = 0;
+    let turns = 0;
+    for (const r of cityResults) {
+      const c = r.city!;
+      for (const z of Object.keys(zoneTotals) as Zone[]) {
+        zoneTotals[z] += c.zones[z];
+        parcels += c.zones[z];
+      }
+      for (const pop of c.population) {
+        popSum += pop;
+        popN++;
+      }
+      if (r.winner) {
+        winPop += c.population[r.winner.seat] ?? 0;
+        winN++;
+      }
+      net += c.incomeNet;
+      turns += c.incomeTurns;
+    }
+    const mix = {} as Record<Zone, number>;
+    for (const z of Object.keys(zoneTotals) as Zone[]) mix[z] = pct(zoneTotals[z], parcels);
+    city = {
+      avgWinnerPopulation: winN ? Math.round(winPop / winN) : 0,
+      avgPopulation: popN ? Math.round(popSum / popN) : 0,
+      zoneMix: mix,
+      avgIncomePerTurn: turns ? Math.round(net / turns) : 0,
+      metropolis: rate(results.filter((r) => r.reason === "metropolis").length, games),
+    };
+  }
+
   const lead = results.map(leadChangesOf);
   const order: BotLevel[] = ["easy", "normal", "hard"];
   const sum = (f: (r: MatchResult) => number): number => results.reduce((a, r) => a + f(r), 0);
@@ -227,5 +287,6 @@ export function aggregate(results: MatchResult[]): BatchStats {
     leaderWins,
     turnLimitMarginPct: round1(median(margins)),
     turnLimitClose: rate(margins.filter((m) => m < 10).length, margins.length),
+    ...(city ? { city } : {}),
   };
 }

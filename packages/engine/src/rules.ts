@@ -1,5 +1,6 @@
 /** Read-only rule calculations (costs, tolls, worth, board geometry). */
 import { tollEscalationOf } from "./balance";
+import { cityTollFactor } from "./city";
 import { playerById, tileAt } from "./state";
 import type { GameState, PlayerId, TileIndex } from "./types";
 
@@ -51,7 +52,7 @@ export function tollFor(state: GameState, tile: TileIndex): number {
   const late = tollEscalationOf(state);
   if (def.kind === "city") {
     const gala = state.galaTile === tile ? b.galaMultiplier : 1;
-    return Math.round(def.price * (b.tollMultipliers[prop.level] ?? 0) * gala * late);
+    return Math.round(def.price * (b.tollMultipliers[prop.level] ?? 0) * gala * late * cityTollFactor(state, tile));
   }
   if (def.kind === "resort") {
     const count = Object.keys(state.properties).filter(

@@ -166,19 +166,20 @@ keep-value, which shrinks as rounds run out per charge left), while easy spends 
 Contract: `CityConfig`, `Zone`, `CityStats` in `packages/engine/src/types.ts`. Classic rules apply unchanged when `balance.city` is absent (the frozen test fixtures).
 
 - **Parcels and districts.** City tiles are parcels. A colour group is a district.
-- **Zoning.** Buying an unzoned parcel opens `awaitBuild` with `needsZone: true`. Every `build` then carries a `zone`: residential, commercial, industrial or civic. The `zoned` event fires before the `propertyBought`/`built` events. The zone is kept on takeover and cleared when the parcel is sold back to the bank. Resorts have no zone.
+- **Zoning.** Landing on an unowned parcel (or an own parcel without a zone) opens `awaitBuild` with `needsZone: true`. Every `build` then carries a `zone`: residential, commercial, industrial or civic; `getLegalActions` lists each affordable level × the four zones (in that order). Without `needsZone` a `build` must carry no zone. The `zoned` event fires before the `propertyBought`/`built` events. The zone is kept on takeover and cleared when the parcel is sold back to the bank. Resorts have no zone.
 - **Rent.** City toll = the classic toll × `zones[zone].tollMultiplier`, then × `districtMultiplier` when the owner holds the whole district, then × `hubMultiplier` when that district is also all one zone.
-- **Per-turn economy.** At the start of each turn of a live player, before rolling (including turns spent on the island), the engine settles that player's city and emits `cityIncome`. `cash += net`; a negative net is capped at the player's cash and never causes debt.
+- **Per-turn economy.** At the start of each turn of a live player, right after `turnStarted` and before rolling (including turns spent on the island or on the jetport), the engine settles that player's city and emits `cityIncome` (only if they own at least one zoned parcel). `cash += net`; a negative net is capped at the player's cash and never causes debt; the event's `net` is the amount actually applied.
   - **Units.** Each parcel counts `level + 1` units.
   - **Population, jobs, pollution, civic.** Population = Σ residential units × `population`. Jobs = Σ commercial and industrial units × `jobs`. Pollution and civic happiness are the units × `pollution` / `happiness`.
   - **City happiness.** `baseHappiness` + Σ own civic happiness − Σ own pollution, plus adjacency effects.
-  - **Adjacency.** Parcels next to each other on the board, wrapping, any owner, affect each other. A residential parcel gains `adjacencyCivicHappiness` per neighbouring civic unit and loses `adjacencyPollutionHappiness` per neighbouring pollution point. Each of these is added to the owner's city happiness.
+  - **Adjacency.** Parcels next to each other on the board (tile index ± 1, wrapping; a non-city tile in between breaks adjacency), any owner, affect each other. Only zoned parcels count. A residential parcel gains `adjacencyCivicHappiness` per neighbouring civic unit and loses `adjacencyPollutionHappiness` per neighbouring pollution point. Each of these is added to the owner's city happiness.
   - **Gross income per parcel.** land price × `incomeRate` × units × modifiers:
     - residential × clamp(happiness / base, happinessFactorMin, happinessFactorMax)
     - commercial × clamp(population / jobs, demand bounds) × (1 + `commercialNearResidentialBonus` × adjacent residential parcels)
-    - industrial × the same demand factor × (1 + `industrialClusterBonus` × adjacent industrial parcels)
+    - industrial (steady: ignores demand) × (1 + `industrialClusterBonus` × adjacent industrial parcels)
     - civic earns 0
     - × district / hub multipliers as for rent
-  - **Upkeep.** Σ value × `upkeepRate`. Net = gross − upkeep, rounded.
-- **Metropolis victory.** A player whose population reaches `metropolisPopulation` wins with reason `metropolis`. This is checked after every action; the existing win paths still apply.
+  - Each parcel's income is rounded; gross = Σ parcel incomes. Demand is 1 when the city has no jobs.
+  - **Upkeep.** Σ value × `upkeepRate` of the parcel's zone, rounded once. Net = gross − upkeep. Resorts have no income or upkeep.
+- **Metropolis victory.** A player whose population reaches `metropolisPopulation` wins with reason `metropolis`. This is checked with the other win checks (after builds, takeovers, bankruptcies) and again at the end of every action (so free upgrades count); the existing win paths still apply and take precedence for the same player.
 - **Net worth.** Unchanged (cash + invested value).

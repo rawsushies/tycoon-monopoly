@@ -1,0 +1,270 @@
+import { describe, expect, it } from "vitest";
+import { adjacentParcels, cityStatsOf, isCityMode, parcelIncome } from "./city";
+import { applyAction, getLegalActions, tollFor } from "./engine";
+import { act, card, deepFreeze, game, patch, roll, setup, types } from "./testkit";
+import type { CityConfig, GameEvent, GameState, PlayerId, PropertyState } from "./types";
+
+/** Explicit city config for these tests (independent of defaultBalance). */
+const TEST_CITY: CityConfig = {
+  zones: {
+    residential: { tollMultiplier: 1, incomeRate: 0.1, upkeepRate: 0.01, population: 10, jobs: 0, pollution: 0, happiness: 0 },
+    commercial: { tollMultiplier: 2, incomeRate: 0.1, upkeepRate: 0.01, population: 0, jobs: 10, pollution: 0, happiness: 0 },
+    industrial: { tollMultiplier: 0.5, incomeRate: 0.1, upkeepRate: 0.02, population: 0, jobs: 20, pollution: 5, happiness: 0 },
+    civic: { tollMultiplier: 1, incomeRate: 0, upkeepRate: 0.01, population: 0, jobs: 0, pollution: 0, happiness: 10 },
+  },
+  baseHappiness: 50,
+  adjacencyCivicHappiness: 2,
+  adjacencyPollutionHappiness: 1,
+  happinessFactorMin: 0.5,
+  happinessFactorMax: 2,
+  demandFactorMin: 0.5,
+  demandFactorMax: 2,
+  commercialNearResidentialBonus: 0.5,
+  industrialClusterBonus: 0.25,
+  districtMultiplier: 2,
+  hubMultiplier: 1.5,
+  metropolisPopulation: 100,
+};
+
+const cityGame = (players = 2, extra: Parameters<typeof game>[1] = {}) =>
+  game(players, { ...extra, balance: { city: TEST_CITY, ...extra.balance } });
+
+type Props = Record<number, Partial<PropertyState> & { owner: PlayerId }>;
+const withProps = (props: Props, s = cityGame()) => setup(s, { props });
+
+describe("city mode switch", () => {
+  it("is off for the frozen fixtures and classic builds carry no zone", () => {
+    const s = setup(game(2), { at: 0, dice: [1, 3] });
+    expect(isCityMode(s)).toBe(false);
+    const { state } = roll(s);
+    expect(state.phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 0, maxLevel: 2 });
+    expect(getLegalActions(state).every((a) => !("zone" in a))).toBe(true);
+    expect(cityStatsOf(state, "a").population).toBe(0);
+    expect(parcelIncome(withProps({ 1: { owner: "a" } }, game(2)), 1)).toBe(0);
+  });
+});
+
+describe("zoning", () => {
+  const landed = () => roll(setup(cityGame(), { at: 0, dice: [1, 3] })).state;
+
+  it("an unowned parcel needs a zone: build × 4 zones per level", () => {
+    const s = landed();
+    expect(s.phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 0, maxLevel: 2, needsZone: true });
+    const legal = getLegalActions(s);
+    expect(legal.filter((a) => a.type === "build")).toHaveLength(12);
+    expect(legal).toContainEqual({ type: "build", playerId: "a", level: 1, zone: "civic" });
+    expect(legal.at(-1)).toEqual({ type: "skip", playerId: "a" });
+  });
+
+  it("rejects a build without a zone (or an unknown zone) when one is needed", () => {
+    const s = landed();
+    expect(applyAction(s, { type: "build", playerId: "a", level: 0 }).ok).toBe(false);
+    expect(applyAction(s, { type: "build", playerId: "a", level: 0, zone: "farm" as never }).ok).toBe(false);
+  });
+
+  it("stores the zone and emits `zoned` before the purchase events", () => {
+    const s = deepFreeze(landed());
+    const { state, events } = act(s, { type: "build", playerId: "a", level: 1, zone: "commercial" });
+    expect(types(events).slice(0, 3)).toEqual(["zoned", "propertyBought", "built"]);
+    expect(events[0]).toEqual({ type: "zoned", playerId: "a", tile: 4, zone: "commercial" });
+    expect(state.properties[4]).toEqual({ owner: "a", level: 1, value: 195_000, zone: "commercial" });
+  });
+
+  it("resorts are never zoned", () => {
+    const { state } = roll(setup(cityGame(), { at: 0, dice: [2, 3] }));
+    expect(state.phase).toEqual({ type: "awaitBuild", tile: 5, minLevel: 0, maxLevel: 0 });
+    expect(getLegalActions(state)).toContainEqual({ type: "build", playerId: "a", level: 0 });
+  });
+
+  it("upgrading a zoned parcel takes no zone; an unzoned owned parcel must be zoned", () => {
+    const zoned = roll(setup(cityGame(), { at: 0, dice: [1, 3], props: { 4: { owner: "a", zone: "industrial", value: 130_000 } } })).state;
+    expect(zoned.phase).toEqual({ type: "awaitBuild", tile: 4, minLevel: 1, maxLevel: 3 });
+    expect(applyAction(zoned, { type: "build", playerId: "a", level: 1, zone: "civic" }).ok).toBe(false);
+    const up = act(zoned, { type: "build", playerId: "a", level: 1 });
+    expect(up.state.properties[4]!.zone).toBe("industrial");
+    expect(types(up.events)).not.toContain("zoned");
+
+    const bare = roll(setup(cityGame(), { at: 0, dice: [1, 3], props: { 4: { owner: "a", value: 130_000 } } })).state;
+    expect(bare.phase).toMatchObject({ type: "awaitBuild", needsZone: true });
+    expect(act(bare, { type: "build", playerId: "a", level: 1, zone: "civic" }).state.properties[4]!.zone).toBe("civic");
+  });
+
+  it("keeps the zone on takeover and clears it when sold to the bank", () => {
+    const s = setup(cityGame(), { at: 0, dice: [1, 3], props: { 4: { owner: "b", level: 1, value: 195_000, zone: "commercial" } } });
+    const r = roll(s);
+    // 130K × 0.6 (level 1) × 2 (commercial)
+    expect(r.events).toContainEqual({ type: "tollPaid", from: "a", to: "b", tile: 4, amount: 156_000 });
+    const t = act(r.state, { type: "takeover", playerId: "a" });
+    expect(t.state.properties[4]).toMatchObject({ owner: "a", zone: "commercial", level: 1 });
+
+    const owed = patch(withProps({ 4: { owner: "a", level: 1, value: 195_000, zone: "commercial" } }), (d) => {
+      d.phase = { type: "awaitLiquidation", amount: 50_000, creditor: null };
+      d.players[0]!.cash = 0;
+    });
+    const sold = act(owed, { type: "sell", playerId: "a", tile: 4 });
+    expect(sold.state.properties[4]).toBeUndefined();
+  });
+});
+
+describe("rent multipliers", () => {
+  it("applies zone, district and hub multipliers to tolls", () => {
+    // Level 0 toll = price × 0.2.
+    const hub = withProps({ 1: { owner: "a", zone: "residential" }, 2: { owner: "a", zone: "residential" } });
+    expect(tollFor(hub, 1)).toBe(60_000); // 100K × 0.2 × 1 × 2 (district) × 1.5 (hub)
+    const mixed = withProps({ 1: { owner: "a", zone: "residential" }, 2: { owner: "a", zone: "commercial" } });
+    expect(tollFor(mixed, 1)).toBe(40_000);
+    expect(tollFor(mixed, 2)).toBe(88_000); // 110K × 0.2 × 2 × 2
+    const split = withProps({ 1: { owner: "a", zone: "industrial" }, 2: { owner: "b", zone: "industrial" } });
+    expect(tollFor(split, 1)).toBe(10_000); // no district
+  });
+});
+
+describe("adjacency, happiness and demand", () => {
+  it("adjacent parcels are city neighbours on the board, wrapping", () => {
+    const s = cityGame();
+    expect(adjacentParcels(s, 1)).toEqual([2]); // 0 is start
+    expect(adjacentParcels(s, 4)).toEqual([]); // fortune and resort
+    expect(adjacentParcels(s, 31)).toEqual([30]); // 0 (start) wraps but isn't a parcel
+    expect(adjacentParcels(s, 10)).toEqual([9]);
+  });
+
+  it("neighbouring civic units raise, pollution lowers a residential owner's happiness (any owner)", () => {
+    const civic = withProps({ 1: { owner: "a", zone: "residential" }, 2: { owner: "b", zone: "civic", level: 1 } });
+    expect(cityStatsOf(civic, "a").happiness).toBe(54);
+    expect(cityStatsOf(civic, "b").happiness).toBe(70); // own civic: 2 units × 10
+    expect(parcelIncome(civic, 1)).toBe(10_800); // 100K × 0.1 × 54/50
+
+    const dirty = withProps({ 1: { owner: "a", zone: "residential" }, 2: { owner: "b", zone: "industrial" } });
+    expect(cityStatsOf(dirty, "a").happiness).toBe(45);
+    const own = withProps({ 1: { owner: "a", zone: "residential" }, 2: { owner: "a", zone: "industrial" } });
+    expect(cityStatsOf(own, "a")).toMatchObject({ happiness: 40, pollution: 5, population: 10, jobs: 20 });
+  });
+
+  it("clamps residential income by the happiness factor", () => {
+    const sad = withProps({ 1: { owner: "a", zone: "residential" }, 2: { owner: "b", zone: "industrial", level: 4 } });
+    expect(cityStatsOf(sad, "a").happiness).toBe(25);
+    expect(parcelIncome(sad, 1)).toBe(5_000); // clamp(0.5) at the floor
+  });
+
+  it("commercial/industrial income follows the clamped population ÷ jobs demand", () => {
+    const low = withProps({ 1: { owner: "a", zone: "residential" }, 4: { owner: "a", zone: "commercial", level: 3 } });
+    expect(cityStatsOf(low, "a").demand).toBe(0.5); // 10 / 40 clamped
+    expect(parcelIncome(low, 4)).toBe(26_000); // 130K × 0.1 × 4 × 0.5
+    const high = withProps({ 12: { owner: "a", zone: "residential", level: 3 }, 4: { owner: "a", zone: "commercial" } });
+    expect(cityStatsOf(high, "a").demand).toBe(2); // 40 / 10 clamped
+    expect(parcelIncome(high, 4)).toBe(26_000); // 130K × 0.1 × 1 × 2
+  });
+
+  it("commercial gains per adjacent residential; industrial clusters; district + hub on income", () => {
+    const shop = withProps({ 6: { owner: "a", zone: "commercial" }, 7: { owner: "b", zone: "residential" }, 12: { owner: "a", zone: "residential" } });
+    expect(parcelIncome(shop, 6)).toBe(21_000); // 140K × 0.1 × demand 1 × 1.5
+    const ind = withProps({ 9: { owner: "a", zone: "industrial" }, 10: { owner: "a", zone: "industrial" } });
+    // 180K × 0.1 × 1.25 (cluster) × 2 (district) × 1.5 (hub); industrial ignores demand
+    expect(parcelIncome(ind, 9)).toBe(67_500);
+    expect(cityStatsOf(ind, "a").districts).toEqual(["sky"]);
+    expect(cityStatsOf(ind, "a").zones).toEqual({ residential: 0, commercial: 0, industrial: 2, civic: 0 });
+    expect(parcelIncome(ind, 5)).toBe(0); // resort
+  });
+});
+
+describe("per-turn city economy", () => {
+  // b ends their turn on the island, so a's turn starts.
+  const toA = (props: Props, aCash?: number, mod?: (d: GameState) => void) => {
+    const s = patch(setup(cityGame(), { who: 1, at: 5, dice: [1, 2], props }), (d) => {
+      if (aCash !== undefined) d.players[0]!.cash = aCash;
+      mod?.(d);
+    });
+    return roll(deepFreeze(s));
+  };
+
+  it("settles income at the start of the owner's turn", () => {
+    const { state, events } = toA({ 1: { owner: "a", zone: "residential" } });
+    const i = events.findIndex((e) => e.type === "turnStarted" && e.playerId === "a");
+    expect(events[i + 1]).toEqual({
+      type: "cityIncome",
+      playerId: "a",
+      gross: 10_000,
+      upkeep: 1_000,
+      net: 9_000,
+      population: 10,
+      happiness: 50,
+      parcels: [{ tile: 1, income: 10_000 }],
+    });
+    expect(state.players[0]!.cash).toBe(2_009_000);
+    expect(state.phase).toEqual({ type: "awaitRoll" });
+  });
+
+  it("caps a negative net at the player's cash (no debt), also on the island", () => {
+    const { state, events } = toA({ 1: { owner: "a", zone: "civic" } }, 400, (d) => void (d.players[0]!.islandTurns = 2));
+    expect(events.find((e) => e.type === "cityIncome")).toMatchObject({ gross: 0, upkeep: 1_000, net: -400 });
+    expect(state.players[0]!.cash).toBe(0);
+    expect(state.phase).toEqual({ type: "awaitRoll" });
+  });
+
+  it("emits nothing for a player without zoned parcels", () => {
+    expect(types(toA({}).events)).not.toContain("cityIncome");
+  });
+
+  it("the free start-landing upgrade still works and keeps the zone", () => {
+    const s = setup(cityGame(2, { balance: { startLandingFreeUpgrade: true } }), {
+      at: 28,
+      dice: [1, 3],
+      props: { 1: { owner: "a", zone: "residential" } },
+    });
+    const { state, events } = roll(s);
+    expect(events).toContainEqual({ type: "built", playerId: "a", tile: 1, level: 1, cost: 0 });
+    expect(state.properties[1]).toMatchObject({ level: 1, zone: "residential" });
+  });
+
+  it("fortune freeUpgrade still works", () => {
+    const s = setup(cityGame(2, { deck: card({ type: "freeUpgrade" }) }), { at: 0, dice: [1, 2], props: { 1: { owner: "a", zone: "civic" } } });
+    expect(roll(s).state.properties[1]).toMatchObject({ level: 1, zone: "civic" });
+  });
+});
+
+describe("metropolis victory", () => {
+  const props: Props = { 1: { owner: "a", zone: "residential", level: 3 }, 2: { owner: "a", zone: "residential", level: 3 } };
+
+  it("wins once population reaches the target", () => {
+    const s = roll(setup(cityGame(), { at: 0, dice: [1, 3], props })).state;
+    expect(s.winner).toBeNull(); // 80 < 100
+    const { state, events } = act(s, { type: "build", playerId: "a", level: 2, zone: "residential" });
+    expect(cityStatsOf(state, "a").population).toBe(110);
+    expect(events.at(-1)).toEqual({ type: "gameOver", winner: "a", reason: "metropolis" });
+    expect(state.winner).toEqual({ playerId: "a", reason: "metropolis" });
+  });
+
+  it("a free upgrade can complete it too; no target = no metropolis win", () => {
+    const near = { ...props, 9: { owner: "a" as const, zone: "residential" as const, level: 1 } }; // 100 - 10
+    const s = setup(cityGame(2, { deck: card({ type: "freeUpgrade" }) }), { at: 0, dice: [1, 2], props: { ...near, 9: { ...near[9], level: 0 } } });
+    expect(roll(s).state.winner).toEqual({ playerId: "a", reason: "metropolis" });
+    const off = setup(game(2, { balance: { city: { ...TEST_CITY, metropolisPopulation: 0 } } }), { at: 0, dice: [1, 3], props });
+    const r = act(roll(off).state, { type: "build", playerId: "a", level: 2, zone: "residential" });
+    expect(r.state.winner).toBeNull();
+  });
+});
+
+describe("determinism and purity", () => {
+  function play(seed: number): { state: GameState; events: GameEvent[] } {
+    let s = cityGame(4, { seed });
+    const all: GameEvent[] = [];
+    for (let step = 0; step < 600 && !s.winner; step++) {
+      deepFreeze(s);
+      const legal = getLegalActions(s);
+      const r = applyAction(s, legal[(step * 7) % legal.length]!);
+      if (!r.ok) throw new Error(r.error);
+      all.push(...r.events);
+      s = r.state;
+    }
+    return { state: s, events: all };
+  }
+
+  it("same seed + same actions ⇒ identical states and events, inputs never mutated", () => {
+    const a = play(11);
+    const b = play(11);
+    expect(b.events).toEqual(a.events);
+    expect(b.state).toEqual(a.state);
+    expect(a.events.some((e) => e.type === "zoned")).toBe(true);
+    expect(a.events.some((e) => e.type === "cityIncome")).toBe(true);
+  });
+});

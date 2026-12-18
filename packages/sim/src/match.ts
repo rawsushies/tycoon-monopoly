@@ -1,7 +1,7 @@
 /** Headless bot-vs-bot matches on the real engine. */
 import { chooseAction, makeRng } from "@dd/bots";
 import { defaultBalance, fortuneDeck as defaultDeck, sunnyMetro } from "@dd/content";
-import type { BalanceConfig, BotLevel, FortuneCard, GameState, MapDef, PlayerSetup } from "@dd/engine";
+import type { BalanceConfig, BotLevel, FortuneCard, GameState, MapDef, PlayerSetup, Zone } from "@dd/engine";
 import { applyAction, createGame, getLegalActions, netWorth } from "@dd/engine";
 import type { MatchResult } from "./stats";
 
@@ -66,6 +66,8 @@ export function runMatch(opts: MatchOptions): MatchResult {
   let landmarks = 0;
   let takeovers = 0;
   let luckUsed = 0;
+  let incomeNet = 0;
+  let incomeTurns = 0;
   const leaders: number[] = [];
   while (!state.winner && steps < maxSteps) {
     const legal = getLegalActions(state);
@@ -89,6 +91,10 @@ export function runMatch(opts: MatchOptions): MatchResult {
       else if (e.type === "built" && e.level === state.balance.landmarkLevel) landmarks++;
       else if (e.type === "takenOver") takeovers++;
       else if (e.type === "luckUsed") luckUsed++;
+      else if (e.type === "cityIncome") {
+        incomeNet += e.net;
+        incomeTurns++;
+      }
     }
     // Leader at the end of each completed round (the turn-limit round is covered by the winner).
     if (state.round > prevRound) leaders.push(leaderSeat(state));
@@ -112,5 +118,20 @@ export function runMatch(opts: MatchOptions): MatchResult {
     leaders,
     finalNetWorths: state.players.map((p) => (p.bankrupt ? 0 : netWorth(state, p.id))),
     levels,
+    ...(state.balance.city ? { city: cityOutcome(state, incomeNet, incomeTurns) } : {}),
   };
+}
+
+/** Final population per seat and zone mix, computed from the state and `balance.city`. */
+function cityOutcome(state: GameState, incomeNet: number, incomeTurns: number): NonNullable<MatchResult["city"]> {
+  const cfg = state.balance.city!;
+  const zones: Record<Zone, number> = { residential: 0, commercial: 0, industrial: 0, civic: 0 };
+  const population = state.players.map(() => 0);
+  for (const p of Object.values(state.properties)) {
+    const seat = state.players.findIndex((pl) => pl.id === p.owner);
+    if (seat < 0 || state.players[seat]!.bankrupt || !p.zone) continue;
+    zones[p.zone]++;
+    population[seat]! += (p.level + 1) * cfg.zones[p.zone].population;
+  }
+  return { population, zones, incomeNet, incomeTurns };
 }

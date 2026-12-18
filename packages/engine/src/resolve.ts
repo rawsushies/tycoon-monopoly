@@ -1,4 +1,5 @@
 /** Movement, dice and tile resolution. */
+import { isCityMode } from "./city";
 import { charge } from "./debt";
 import { nextInt, nextRandom } from "./rng";
 import { buildCost, canBeTakenOver, maxAffordableLevel, takeoverPrice, tollFor, underdogOf } from "./rules";
@@ -136,6 +137,7 @@ function offerPurchase(ctx: Ctx, tile: TileIndex): boolean {
   if (buildCost(s, tile, -1, 0) > cash) return false;
   const cap = def?.kind === "city" ? s.balance.maxLevelOnPurchase : 0;
   s.phase = { type: "awaitBuild", tile, minLevel: 0, maxLevel: maxAffordableLevel(s, tile, -1, cap, cash) };
+  if (isCityMode(s) && def?.kind === "city") s.phase.needsZone = true;
   return true;
 }
 
@@ -152,6 +154,7 @@ export function offerUpgrade(ctx: Ctx, tile: TileIndex): boolean {
   const max = maxAffordableLevel(s, tile, prop.level, cap, cash);
   if (max <= prop.level) return false;
   s.phase = { type: "awaitBuild", tile, minLevel: prop.level + 1, maxLevel: max };
+  if (isCityMode(s) && !prop.zone) s.phase.needsZone = true;
   return true;
 }
 

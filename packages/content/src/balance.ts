@@ -23,6 +23,11 @@ import type { BalanceConfig } from "@dd/engine";
  *   turn-limit margin (med) 54.9 → 47.5           54.3 → 50.0           53.1 → 49.9
  *   luck charges used/game  0 → 2.3               0 → 4.2               0 → 6.2
  * ("before" = the Phase 1 rules and balance at commit 75624aa, same seeds and harness.)
+ *
+ * City Tycoon pass 2, 2026-12-18 — 600 4p games, seed 1 (industrial ignores demand; ind 0.05/poll 2,
+ * com 0.045/toll 1.25, civic 0.01/happy 6). Re-run at ≥ 4,000 per player count before calling it final:
+ *   4p: median turns 62, group 24.7%, bankruptcy 18.7%, turn limit 17.7%, line 14.8%, metropolis 13.7%,
+ *   resort 10.5%; zone mix R 51 / C 18 / I 30 / civic 2%. maxSteps hits 0.
  */
 export const defaultBalance: BalanceConfig = {
   startingCash: 1_500_000,
@@ -59,6 +64,28 @@ export const defaultBalance: BalanceConfig = {
   groupMonopolyMinCities: 5,
   lineMonopolyMinTiles: 5,
   resortTakeoverMultiplier: 2.5,
+  // City Tycoon (Phase C): zoning, per-turn city income/upkeep, districts and the metropolis win.
+  // A level-3 parcel (4 units) earns ~0.12 × land price per turn before modifiers — well under a salary.
+  city: {
+    zones: {
+      residential: { tollMultiplier: 1, incomeRate: 0.03, upkeepRate: 0.005, population: 10, jobs: 0, pollution: 0, happiness: 0 },
+      commercial: { tollMultiplier: 1.25, incomeRate: 0.045, upkeepRate: 0.005, population: 0, jobs: 8, pollution: 0, happiness: 0 },
+      industrial: { tollMultiplier: 0.85, incomeRate: 0.05, upkeepRate: 0.008, population: 0, jobs: 12, pollution: 2, happiness: 0 },
+      civic: { tollMultiplier: 0.7, incomeRate: 0.01, upkeepRate: 0.004, population: 0, jobs: 0, pollution: 0, happiness: 6 },
+    },
+    baseHappiness: 50,
+    adjacencyCivicHappiness: 2,
+    adjacencyPollutionHappiness: 2,
+    happinessFactorMin: 0.6,
+    happinessFactorMax: 1.4,
+    demandFactorMin: 0.6,
+    demandFactorMax: 1.4,
+    commercialNearResidentialBonus: 0.15,
+    industrialClusterBonus: 0.15,
+    districtMultiplier: 1.5,
+    hubMultiplier: 1.25,
+    metropolisPopulation: 300,
+  },
   // P-2/P-9: first-mover compensation scales with the number of seats.
   byPlayerCount: {
     2: { seatCashBonus: 450_000 },
