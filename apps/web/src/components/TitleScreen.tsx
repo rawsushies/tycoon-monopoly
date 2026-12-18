@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { HowToPlay } from "./HowToPlay";
+import { prefetchBoard } from "../game/boardLoad";
+import { dailyLabel, dailySeed } from "../game/daily";
 import { useGameStore } from "../game/store";
 import { Toasts } from "../hud/Toasts";
 import { Avatar } from "./Avatar";
@@ -12,6 +14,7 @@ export function TitleScreen() {
   const resumeMatch = useGameStore((s) => s.resumeMatch);
   const checkSave = useGameStore((s) => s.checkSave);
   useEffect(() => checkSave(), [checkSave]);
+  const startDaily = useGameStore((s) => s.startDaily);
   const [help, setHelp] = useState(false);
   return (
     <main className="screen title-screen">
@@ -48,9 +51,21 @@ export function TitleScreen() {
             type="button"
             className={savedRound !== null ? "btn btn--ghost" : "btn btn--big btn--gold"}
             onClick={() => goTo("setup")}
+            onPointerEnter={() => void prefetchBoard()}
+            onFocus={() => void prefetchBoard()}
             data-testid="play-button"
           >
             {savedRound !== null ? "New match" : "Play"}
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => startDaily()}
+            onPointerEnter={() => void prefetchBoard()}
+            onFocus={() => void prefetchBoard()}
+            data-testid="daily-button"
+          >
+            Daily City <small className="title-actions__round">({dailyLabel(dailySeed())})</small>
           </button>
           <button type="button" className="btn btn--ghost" onClick={() => setHelp(true)} data-testid="howto-button">
             How to play

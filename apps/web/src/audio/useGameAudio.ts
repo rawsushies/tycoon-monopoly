@@ -3,7 +3,7 @@ import { useGameStore } from "../game/store";
 import type { GameState } from "@dd/engine";
 import type { BoardView } from "../game/view";
 import { cityStatsOf, metropolisTarget } from "../game/city";
-import { ownedDistricts } from "../three/Districts";
+import { ownedDistricts } from "../three/districtsModel";
 import {
   INCOME_CHIME_GAP_MS,
   audibleAt,

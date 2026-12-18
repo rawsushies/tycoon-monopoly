@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { dailyHistory, dailyLabel, loadDailyLog, recordDaily } from "../game/daily";
+import type { GameState } from "@dd/engine";
 import { Avatar } from "../components/Avatar";
 import { cityStatsOf, metropolisTarget } from "../game/city";
 import { netWorth } from "../game/engineAdapter";
@@ -36,12 +38,45 @@ function Confetti() {
 }
 
 const SKYLINE_HOLD_MS = 2600;
+const recorded = new Set<string>();
+
+/** Daily City result: today's finish plus a local best per day. Client-only (localStorage). */
+function DailyResult({ game, daily, rank, worth }: { game: GameState; daily: number; rank: number; worth: number }) {
+  const pop = cityStatsOf(game, "p0")?.population ?? 0;
+  const [log] = useState(() => {
+    const key = `${daily}:${game.seed}:${game.round}`;
+    if (recorded.has(key)) return loadDailyLog();
+    recorded.add(key);
+    return recordDaily(daily, { rank, worth, pop });
+  });
+  const best = log[String(daily)];
+  const rows = dailyHistory(log);
+  return (
+    <section className="daily-result" data-testid="daily-result" aria-label="Daily City result">
+      <h3>Daily City {dailyLabel(daily)}</h3>
+      <p>
+        Today: place {rank} · {formatMoney(worth)} · {pop} residents
+        {best && best.plays > 1 ? ` · best place ${best.rank}, ${formatMoney(best.worth)}, ${best.pop} residents` : ""}
+      </p>
+      <h4>Your daily history</h4>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.seed}>
+            {dailyLabel(r.seed)}: place {r.best.rank} · {formatMoney(r.best.worth)} · {r.best.pop} residents
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function GameOver() {
   const game = useGameStore((s) => s.game);
   const idle = useGameStore(selectIdle);
   const setup = useGameStore((s) => s.setup);
   const startMatch = useGameStore((s) => s.startMatch);
+  const startDaily = useGameStore((s) => s.startDaily);
+  const daily = useGameStore((s) => s.daily);
   const goTo = useGameStore((s) => s.goTo);
   const stats = useHudStore((s) => s.stats);
   const history = useGameStore((s) => s.history);
@@ -159,11 +194,20 @@ export function GameOver() {
 
         <NetWorthChart game={game} history={history} />
 
+        {daily !== null && (
+          <DailyResult
+            game={game}
+            daily={daily}
+            rank={Math.max(1, ranking.findIndex((r) => !r.player.isBot) + 1)}
+            worth={ranking.find((r) => !r.player.isBot)?.worth ?? 0}
+          />
+        )}
+
         <div className="gameover-card__actions">
           <button type="button" className="btn btn--ghost" onClick={() => goTo("setup")}>
             Change setup
           </button>
-          <button type="button" className="btn btn--gold" onClick={() => startMatch(setup)} data-testid="play-again" autoFocus>
+          <button type="button" className="btn btn--gold" onClick={() => (daily !== null ? startDaily() : startMatch(setup))} data-testid="play-again" autoFocus>
             Play again
           </button>
         </div>

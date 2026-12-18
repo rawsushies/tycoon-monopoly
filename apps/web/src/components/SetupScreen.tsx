@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { prefetchBoard } from "../game/boardLoad";
+import { useEffect, useMemo, useState } from "react";
 import type { BotLevel } from "@dd/engine";
 import { BOT_LEVELS, SEAT_NAMES, seatColor } from "../game/constants";
 import type { MapDef } from "@dd/engine";
@@ -35,6 +36,8 @@ export function SetupScreen() {
   const startMatch = useGameStore((s) => s.startMatch);
   const goTo = useGameStore((s) => s.goTo);
   const [setup, setSetup] = useState<MatchSetup>(saved);
+  // Warm the 3D board chunk while the player picks options.
+  useEffect(() => void prefetchBoard(), []);
   // A blank seed is rolled now (not at start) so the personalities shown are the ones you'll face.
   const [randomSeed] = useState(() => resolveSeed(""));
   const seed = setup.seed.trim() ? resolveSeed(setup.seed) : randomSeed;

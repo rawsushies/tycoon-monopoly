@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameState, PropertyState, Zone } from "@dd/engine";
 import { createMatch } from "../game/engineAdapter";
 import { playersFromSetup } from "../game/setup";
-import { ownedDistricts } from "./Districts";
+import { ownedDistricts } from "./districtsModel";
 import { lotSideFor } from "./tileModels";
 
 const base = (): GameState => createMatch(3, playersFromSetup({ playerName: "Ada", bots: ["normal"], seed: "" }));

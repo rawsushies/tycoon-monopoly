@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
+import { advanceBoard } from "../game/boardLoad";
 import type { GameState } from "@dd/engine";
 import { CELL, tilePlacement, tokenOffset } from "../game/boardLayout";
 import { pickableTiles, turnInfo } from "../game/selectors";
@@ -177,6 +178,17 @@ function useQualityProbe(enabled: boolean, onDpr: (dpr: number) => void) {
   }, [enabled, onDpr]);
 }
 
+/** Marks the first painted frame (ref-free: runs once, no React state). */
+function FirstFrame() {
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current) return;
+    done.current = true;
+    advanceBoard("painted");
+  });
+  return null;
+}
+
 /** The lazily-loaded 3D board. */
 export default function BoardScene() {
   const game = useGameStore((s) => s.game);
@@ -199,6 +211,7 @@ export default function BoardScene() {
       gl={{ antialias: !LOW_FX, alpha: true, powerPreference: "high-performance" }}
       onPointerMissed={() => useGameStore.getState().inspect(null)}
       onCreated={({ gl, scene }) => {
+        advanceBoard("canvas");
         // Dev-only handles for checking draw calls (`gl.info.render.calls`) and the scene from the console.
         if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __ddGl: gl, __ddScene: scene });
       }}
@@ -220,6 +233,7 @@ export default function BoardScene() {
         />
       )}
       <Atmosphere dusk={dusk} morning={morningFor(round, limit)} shadows={!LOW_FX && tier >= 2} />
+      <FirstFrame />
       <CameraRig boardSpan={game.map.sideLength * CELL} />
       <BoardContents game={game} dusk={dusk} />
     </Canvas>

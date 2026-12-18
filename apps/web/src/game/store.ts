@@ -1,3 +1,4 @@
+import { dailyMapId, dailySeed } from "./daily";
 import { create } from "zustand";
 import type { Action, GameState } from "@dd/engine";
 import { applyAction, createMatch } from "./engineAdapter";
@@ -35,10 +36,14 @@ interface GameStore {
   savedRound: number | null;
   /** Net worth / population per round, for the game-over chart. */
   history: HistoryPoint[];
+  /** Daily City seed (YYYYMMDD) of the live match, or null for a normal match. */
+  daily: number | null;
 
   goTo: (screen: Screen) => void;
   /** `seed` overrides the setup's (blank = random) seed, so a preview on the setup screen matches the match. */
   startMatch: (setup: MatchSetup, seed?: number) => void;
+  /** Today's Daily City: date seed, rotating map, three normal bots. */
+  startDaily: () => void;
   loadState: (state: GameState) => void;
   dispatch: (action: Action) => boolean;
   setSpeed: (speed: Speed) => void;
@@ -203,6 +208,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     record: null,
     savedRound: peekSaveRound(),
     history: [],
+    daily: null,
 
     goTo: (screen) => set({ screen }),
 
@@ -215,9 +221,19 @@ export const useGameStore = create<GameStore>()((set, get) => {
       set({ setup, record, savedRound: game.round, history: recordHistory([], game), log: [{ id: uid++, text: "Let the dice roll! Good luck, tycoons.", color: "#8a7fb0", round: 1 }] });
     },
 
+    startDaily: () => {
+      const seed = dailySeed();
+      const prev = get().setup;
+      const setup: MatchSetup = { playerName: prev.playerName, bots: ["normal", "normal", "normal"], seed: String(seed), mapId: dailyMapId(seed) };
+      get().startMatch(setup);
+      saveSetup(prev);
+      set({ setup: prev, daily: seed });
+    },
+
     loadState: (game) => {
       resetRuntime();
       set({
+        daily: null,
         screen: "game",
         game,
         view: viewFromState(game),
