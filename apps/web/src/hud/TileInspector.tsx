@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { Avatar } from "../components/Avatar";
+import { ZoneIcon } from "../components/ZoneIcon";
+import { adjacencyNotes, isCityMode, parcelIncome, ZONE_INFO } from "../game/city";
 import { takeoverPrice, tollFor } from "../game/engineAdapter";
 import { formatMoney } from "../game/format";
 import { levelName, tileBlurb, tileKindLabel } from "../game/labels";
@@ -26,6 +28,10 @@ export function TileInspector() {
   const isProperty = def.kind === "city" || def.kind === "resort";
   const takeover = takeoverPrice(game, index);
   const accent = group?.color ?? "#b78cff";
+  const city = def.kind === "city" && isCityMode(game);
+  const zone = prop?.zone;
+  const income = city && prop ? parcelIncome(game, index) : null;
+  const notes = city ? adjacencyNotes(game, index) : [];
 
   return (
     <aside className="card inspector" role="dialog" aria-label={`${def.name} details`} data-testid="tile-inspector" style={{ ["--accent" as string]: accent }}>
@@ -65,10 +71,43 @@ export function TileInspector() {
             <dt>Takeover</dt>
             <dd>{takeover !== null ? formatMoney(takeover) : prop && def.kind === "city" ? "Protected" : "—"}</dd>
           </div>
+          {city && (
+            <div>
+              <dt>Zone</dt>
+              <dd data-testid="inspector-zone">
+                {zone ? (
+                  <span className={`zone-chip zone-chip--${zone}`}>
+                    <ZoneIcon zone={zone} size={14} /> {ZONE_INFO[zone].label}
+                  </span>
+                ) : (
+                  "Unzoned"
+                )}
+              </dd>
+            </div>
+          )}
+          {city && (
+            <div>
+              <dt>Earns / turn</dt>
+              <dd>{income !== null && zone ? (zone === "civic" ? "Happiness" : formatMoney(income)) : "—"}</dd>
+            </div>
+          )}
         </dl>
-      ) : (
-        <p className="inspector__blurb">{tileBlurb(def)}</p>
+      ) : null}
+      {isProperty && city && (
+        <>
+          {zone && <p className="inspector__blurb inspector__blurb--zone">{ZONE_INFO[zone].hint}</p>}
+          {notes.length > 0 && (
+            <ul className="inspector__notes" aria-label="Neighbour effects">
+              {notes.map((n) => (
+                <li key={n.text} className={n.tone === "good" ? "is-good" : "is-bad"}>
+                  <span aria-hidden="true">{n.tone === "good" ? "▲" : "▼"}</span> {n.text}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
+      {!isProperty && <p className="inspector__blurb">{tileBlurb(def)}</p>}
     </aside>
   );
 }

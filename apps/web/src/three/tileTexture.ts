@@ -1,4 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
+import type { Zone } from "@dd/engine";
+import { ZONE_GLYPH, ZONE_INFO } from "../game/city";
 import { FONT_STACK, PALETTE, tint } from "./palette";
 
 export interface TileFace {
@@ -9,6 +11,74 @@ export interface TileFace {
   caption: string;
   owner: string | null;
   corner: boolean;
+  /** City mode: zoned parcels get a zone pattern on the lot and a glyph badge. */
+  zone?: Zone;
+}
+
+/** Zone ground pattern inside the lot (dots / stripes / hatching / leaves), so zones read without colour. */
+function drawZonePattern(ctx: CanvasRenderingContext2D, zone: Zone, x: number, y: number, w: number, h: number) {
+  ctx.save();
+  roundRect(ctx, x, y, w, h, 30);
+  ctx.clip();
+  const ink = ZONE_INFO[zone].color;
+  ctx.fillStyle = tint(ink, 0.55);
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = tint(ink, 0.25);
+  ctx.fillStyle = tint(ink, 0.25);
+  ctx.lineWidth = 5;
+  if (zone === "residential") {
+    for (let yy = y + 10; yy < y + h; yy += 22) for (let xx = x + ((yy / 22) % 2 ? 10 : 21); xx < x + w; xx += 22) {
+      ctx.beginPath();
+      ctx.arc(xx, yy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (zone === "commercial") {
+    for (let k = -h; k < w; k += 22) {
+      ctx.beginPath();
+      ctx.moveTo(x + k, y + h);
+      ctx.lineTo(x + k + h, y);
+      ctx.stroke();
+    }
+  } else if (zone === "industrial") {
+    for (let k = -h; k < w + h; k += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x + k, y);
+      ctx.lineTo(x + k + h, y + h);
+      ctx.moveTo(x + k + h, y);
+      ctx.lineTo(x + k, y + h);
+      ctx.stroke();
+    }
+  } else {
+    for (let yy = y + 14; yy < y + h; yy += 30) for (let xx = x + ((yy / 30) % 2 ? 14 : 29); xx < x + w; xx += 30) {
+      ctx.beginPath();
+      ctx.ellipse(xx, yy, 8, 4.5, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/** Round badge with the zone glyph, top-left of the lot. */
+function drawZoneBadge(ctx: CanvasRenderingContext2D, zone: Zone, cx: number, cy: number, r: number) {
+  const info = ZONE_INFO[zone];
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = PALETTE.white;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = info.color;
+  ctx.stroke();
+  if (typeof Path2D === "undefined") return;
+  ctx.save();
+  const k = (r * 1.4) / 24;
+  ctx.translate(cx - 12 * k, cy - 12 * k);
+  ctx.scale(k, k);
+  for (const g of ZONE_GLYPH[zone]) {
+    ctx.globalAlpha = g.opacity ?? 1;
+    ctx.fillStyle = g.white ? PALETTE.white : info.ink;
+    ctx.fill(new Path2D(g.d));
+  }
+  ctx.restore();
 }
 
 const SIZE = 256;
@@ -66,9 +136,11 @@ export function makeTileTexture(face: TileFace): CanvasTexture {
   roundRect(ctx, 14, 14, SIZE - 28, lotH, 30);
   ctx.fillStyle = tint(face.accent, face.owner ? 0.35 : 0.5);
   ctx.fill();
+  if (face.zone) drawZonePattern(ctx, face.zone, 14, 14, SIZE - 28, lotH);
   roundRect(ctx, 14, 14, SIZE - 28, 22, 11);
   ctx.fillStyle = face.accent;
   ctx.fill();
+  if (face.zone) drawZoneBadge(ctx, face.zone, 44, 66, 22);
 
   if (face.owner) {
     ctx.lineWidth = 14;
@@ -158,4 +230,45 @@ export function makeLogoTexture(): CanvasTexture {
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
+}
+
+/** Pill label for floating numbers ("+12K"): white text on a coloured pill. */
+export function makeLabelTexture(text: string, color: string): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 384;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.font = `900 72px ${FONT_STACK}`;
+    const w = Math.min(372, ctx.measureText(text).width + 56);
+    roundRect(ctx, 192 - w / 2, 14, w, 100, 50);
+    ctx.fillStyle = PALETTE.white;
+    ctx.fill();
+    roundRect(ctx, 192 - w / 2 + 6, 20, w - 12, 88, 44);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = PALETTE.white;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 192, 68);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+const badgeCache = new Map<Zone, CanvasTexture>();
+/** Cached round zone badge (white disc, zone ring, glyph) for sprites. */
+export function zoneBadgeTexture(zone: Zone): CanvasTexture {
+  let t = badgeCache.get(zone);
+  if (t) return t;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (ctx) drawZoneBadge(ctx, zone, 64, 64, 56);
+  t = new CanvasTexture(canvas);
+  t.colorSpace = SRGBColorSpace;
+  badgeCache.set(zone, t);
+  return t;
 }

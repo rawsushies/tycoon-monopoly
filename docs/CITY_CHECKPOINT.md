@@ -5,8 +5,8 @@ Spec: docs/RULES.md "City Tycoon rules". Contract: types.ts (Zone, CityConfig, C
 Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) launched in background. Scheduled task wakes every 2h (trig_01BvszKGEt3siAdyUNQHTiow; delete at end).
 
 ## Queue (top = next)
-- [ ] A engine: city economy + zoning + metropolis win + cityStatsOf export + tests; defaultBalance.city
-- [~] B bots/sim: code+tests done (bots/src/city.ts). TODO after A: real sims 2/3/4p, tune defaultBalance.city (bot hint: metropolis ~1% at 400 pop; industrial ~never chosen)
+- [x] A engine (commit cf24194)
+- [x] B bots/sim first pass + tuning pass 2 (cf24194). Later: civic rarely chosen (2%), 4000-game runs 2/3/4p
 - [ ] C web: zone picker, zone buildings 3D, city HUD, income FX
 - [ ] D integrate, full CI set, e2e, push, PR, deploy Pages, artifact
 - [ ] E polish loop: balance, bots, visuals, city events (fortune), tutorial tips

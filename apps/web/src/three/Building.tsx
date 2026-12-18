@@ -2,7 +2,9 @@ import { useRef } from "react";
 import { Outlines, Sparkles } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { Group, MeshToonMaterial } from "three";
+import type { Zone } from "@dd/engine";
 import { PALETTE, shade, tint } from "./palette";
+import { ZoneBuilding } from "./ZoneBuildings";
 import { RBox } from "./RBox";
 import { worldTime } from "./Sea";
 import { TOON_RAMP } from "./toon";
@@ -13,6 +15,9 @@ interface BuildingProps {
   level: number;
   color: string;
   animate: boolean;
+  /** City mode: zoned parcels get zone-specific buildings. */
+  zone?: Zone;
+  landmark?: boolean;
 }
 
 function Outline({ color, on }: { color: string; on: boolean }) {
@@ -235,18 +240,19 @@ function Landmark({ color, outline, animate, sparkles }: { color: string; outlin
  * Chunky toy building for a property level, in the owner's colour. Pops when the level
  * changes; flips round with a squash when the owner changes (takeover).
  */
-export function Building({ level, color, animate }: BuildingProps) {
+export function Building({ level, color, animate, zone, landmark = level >= 4 }: BuildingProps) {
   const tier = useQuality((s) => s.tier);
   const ref = useRef<Group>(null);
-  const state = useRef({ level, color, start: -1, flip: false });
+  const state = useRef({ level, color, zone, start: -1, flip: false });
   useFrame(({ clock }) => {
     const g = ref.current;
     if (!g) return;
     const st = state.current;
-    if (st.level !== level || st.color !== color) {
-      st.flip = st.color !== color && st.level === level;
+    if (st.level !== level || st.color !== color || st.zone !== zone) {
+      st.flip = st.color !== color && st.level === level && st.zone === zone;
       st.level = level;
       st.color = color;
+      st.zone = zone;
       st.start = animate ? clock.elapsedTime : -1;
     }
     if (st.start < 0) {
@@ -268,6 +274,14 @@ export function Building({ level, color, animate }: BuildingProps) {
     g.rotation.y = st.flip ? (1 - Math.pow(1 - Math.min(1, t * 1.6), 3)) * Math.PI * 2 : 0;
   });
   const outline = tier >= 2;
+  if (zone) {
+    return (
+      <group ref={ref}>
+        <ZoneBuilding zone={zone} level={level} color={color} landmark={landmark} animate={animate} />
+        {landmark && tier > 0 && <Sparkles count={8} scale={[0.8, 1, 0.8]} position={[0, 0.9, 0]} size={3.5} speed={animate ? 0.5 : 0} color="#fff1a8" />}
+      </group>
+    );
+  }
   return (
     <group ref={ref}>
       {level <= 0 && <Flag color={color} animate={animate} outline={outline} />}

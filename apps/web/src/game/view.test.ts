@@ -70,3 +70,23 @@ describe("beatDuration", () => {
     expect(beatDuration(hop, "1x", true)).toBeLessThan(beatDuration(hop, "1x", false));
   });
 });
+
+describe("city beats", () => {
+  const view = viewFromState(state);
+  it("keeps the zone from a zoned beat through the purchase and builds", () => {
+    let v = applyBeat(view, { kind: "event", event: { type: "zoned", playerId: "p0", tile: 3, zone: "industrial" } }, island);
+    expect(v.properties[3]?.zone).toBe("industrial");
+    v = applyBeat(v, { kind: "event", event: { type: "propertyBought", playerId: "p0", tile: 3, cost: 120_000 } }, island);
+    expect(v.properties[3]).toMatchObject({ owner: "p0", level: 0, zone: "industrial" });
+    v = applyBeat(v, { kind: "event", event: { type: "built", playerId: "p0", tile: 3, level: 2, cost: 50_000 } }, island);
+    expect(v.properties[3]).toMatchObject({ level: 2, zone: "industrial", value: 170_000 });
+  });
+
+  it("applies city income net to the shown cash; empty income is instant", () => {
+    const event: GameEvent = { type: "cityIncome", playerId: "p1", gross: 900, upkeep: 300, net: 600, population: 4, happiness: 50, parcels: [{ tile: 4, income: 900 }] };
+    const v = applyBeat(view, { kind: "event", event }, island);
+    expect(v.cash.p1).toBe((view.cash.p1 ?? 0) + 600);
+    expect(beatDuration({ kind: "event", event }, "1x", false)).toBeGreaterThan(0);
+    expect(beatDuration({ kind: "event", event: { ...event, parcels: [] } }, "1x", false)).toBe(0);
+  });
+});

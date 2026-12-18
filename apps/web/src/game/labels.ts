@@ -18,6 +18,8 @@ export function winReasonText(reason: WinReason): string {
       return "Owns every resort on the map!";
     case "turnLimit":
       return "Richest tycoon when the final round ended!";
+    case "metropolis":
+      return "Grew a bustling city past the metropolis mark!";
   }
 }
 
@@ -33,6 +35,8 @@ export function winReasonTitle(reason: WinReason): string {
       return "Resort Royalty";
     case "turnLimit":
       return "Richest at the Bell";
+    case "metropolis":
+      return "Metropolis";
   }
 }
 
@@ -62,7 +66,7 @@ export function tileBlurb(tile: TileDef): string {
     case "start":
       return "Collect salary every time you pass. Land here for a bonus!";
     case "city":
-      return "Buy land, then build up to a Landmark to boost the toll.";
+      return "Buy the parcel, zone it, then build up to a Landmark. Zones earn every turn.";
     case "resort":
       return "No buildings, but the toll grows with every resort the owner holds.";
     case "fortune":

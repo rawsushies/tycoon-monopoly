@@ -17,6 +17,8 @@ import { Celebrations } from "./Celebrations";
 import { Particles } from "./Particles";
 import { buildTileModels } from "./tileModels";
 import { Token } from "./Token";
+import { CityLife } from "./CityLife";
+import { ZoneWindowGlow } from "./ZoneBuildings";
 
 function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
   const view = useGameStore((s) => s.view);
@@ -121,6 +123,8 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
       {view.dice && <Dice values={view.dice.values} rollId={view.dice.rollId} motion={motion} durationMs={diceMs} />}
       <Effects fx={fx} positionOf={positionOf} />
       <OwnerGlowPulse motion={motion} />
+      <ZoneWindowGlow />
+      <CityLife tiles={tiles} />
       {tier > 0 && <Particles />}
       <Celebrations positionOf={positionOf} />
     </>
@@ -153,6 +157,10 @@ export default function BoardScene() {
       camera={{ fov: 34, near: 0.1, far: 200, position: [0, 12, 10] }}
       gl={{ antialias: !LOW_FX, alpha: true, powerPreference: "high-performance" }}
       onPointerMissed={() => useGameStore.getState().inspect(null)}
+      onCreated={({ gl }) => {
+        // Dev-only handle for checking draw calls (`gl.info.render.calls`) from the console.
+        if (import.meta.env.DEV) (window as unknown as { __ddGl?: unknown }).__ddGl = gl;
+      }}
     >
       {!LOW_FX && (
         <PerformanceMonitor

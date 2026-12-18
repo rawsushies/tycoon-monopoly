@@ -2,7 +2,8 @@ import { create } from "zustand";
 import type { Action, GameState } from "@dd/engine";
 import { applyAction, createMatch } from "./engineAdapter";
 import { describeEvent, type LogEntry } from "./describe";
-import { emitBeatShown, fxForEvent, type Fx, type Toast } from "./fx";
+import { emitBeatShown, fxListForEvent, type Fx, type Toast } from "./fx";
+import { formatMoney } from "./format";
 import { loadSetup, playersFromSetup, resolveSeed, saveSetup, type MatchSetup } from "./setup";
 import { applyBeat, beatDuration, planBeats, viewFromState, type Beat, type BoardView, type Speed } from "./view";
 
@@ -63,12 +64,29 @@ export const useGameStore = create<GameStore>()((set, get) => {
     const color = state.players.find((p) => p.id === actor)?.color ?? "#8a7fb0";
     const patch: Partial<GameStore> = {};
     if (text) patch.log = [...get().log, { id: uid++, text, color, round: state.round }].slice(-120);
-    const req = fxForEvent(event);
-    if (req) {
-      const tile = req.tile === "player" ? (req.playerId ? view.positions[req.playerId] : undefined) : req.tile;
-      if (tile !== undefined) {
-        const fx: Fx = { id: uid++, kind: req.kind, tile, color, born: performance.now() };
-        patch.fx = [...get().fx.filter((f) => performance.now() - f.born < 2500), fx];
+    const reqs = get().speed === "skip" && event.type === "cityIncome" ? [] : fxListForEvent(event, formatMoney);
+    if (reqs.length > 0) {
+      const now = performance.now();
+      const added: Fx[] = [];
+      for (const req of reqs) {
+        const tile = req.tile === "player" ? (req.playerId ? view.positions[req.playerId] : undefined) : req.tile;
+        if (tile === undefined) continue;
+        added.push({ id: uid++, kind: req.kind, tile, color, born: now, label: req.label, zone: req.zone, delay: req.delay });
+      }
+      if (added.length > 0) patch.fx = [...get().fx.filter((f) => now - f.born < 2500 + (f.delay ?? 0)), ...added];
+    }
+    if (event.type === "cityIncome" && get().speed !== "skip" && event.parcels.length > 0) {
+      const player = state.players.find((p) => p.id === event.playerId);
+      if (player && !player.isBot) {
+        const toast: Toast = {
+          id: uid++,
+          title: event.net >= 0 ? `City income +${formatMoney(event.net)}` : `City upkeep −${formatMoney(-event.net)}`,
+          text: `Earned ${formatMoney(event.gross)} · upkeep ${formatMoney(event.upkeep)} · ${event.population} residents`,
+          tone: event.net >= 0 ? "money" : "alert",
+        };
+        patch.toasts = [...(patch.toasts ?? get().toasts), toast].slice(-3);
+        const gen = generation;
+        setTimeout(() => gen === generation && get().dismissToast(toast.id), 2600);
       }
     }
     if (event.type === "fortuneDrawn" && get().speed !== "skip") {

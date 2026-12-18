@@ -69,6 +69,8 @@ export function planBeats(events: GameEvent[], tileCount: number): Beat[] {
   return beats;
 }
 
+const withZone = (prop: PropertyState, zone: PropertyState["zone"]): PropertyState => (zone ? { ...prop, zone } : prop);
+
 const addCash = (cash: Record<PlayerId, number>, id: PlayerId, delta: number) => {
   cash[id] = (cash[id] ?? 0) + delta;
 };
@@ -100,7 +102,7 @@ export function applyBeat(view: BoardView, beat: Beat, islandTile: TileIndex | n
       return {
         ...view,
         cash,
-        properties: { ...view.properties, [e.tile]: { owner: e.playerId, level: 0, value: e.cost } },
+        properties: { ...view.properties, [e.tile]: withZone({ owner: e.playerId, level: 0, value: e.cost }, view.properties[e.tile]?.zone) },
       };
     case "built": {
       addCash(cash, e.playerId, -e.cost);
@@ -109,9 +111,17 @@ export function applyBeat(view: BoardView, beat: Beat, islandTile: TileIndex | n
       return {
         ...view,
         cash,
-        properties: { ...view.properties, [e.tile]: { owner: e.playerId, level: e.level, value } },
+        properties: { ...view.properties, [e.tile]: withZone({ owner: e.playerId, level: e.level, value }, prev?.zone) },
       };
     }
+    case "zoned": {
+      // Fires before propertyBought/built: remember the zone so the next beat keeps it.
+      const prev = view.properties[e.tile] ?? { owner: e.playerId, level: 0, value: 0 };
+      return { ...view, properties: { ...view.properties, [e.tile]: { ...prev, zone: e.zone } } };
+    }
+    case "cityIncome":
+      addCash(cash, e.playerId, e.net);
+      return { ...view, cash };
     case "tollPaid":
       addCash(cash, e.from, -e.amount);
       addCash(cash, e.to, e.amount);
@@ -185,11 +195,14 @@ const BASE_MS: Partial<Record<GameEvent["type"] | "hop" | "teleport", number>> =
   turnStarted: 120,
   turnEnded: 120,
   gameOver: 600,
+  zoned: 350,
+  cityIncome: 650,
 };
 
 /** How long a beat holds the queue, in ms. 0 means apply immediately. */
 export function beatDuration(beat: Beat, speed: Speed, reducedMotion: boolean): number {
   if (speed === "skip") return 0;
+  if (beat.kind === "event" && beat.event.type === "cityIncome" && beat.event.parcels.length === 0) return 0;
   const key = beat.kind === "hop" ? (beat.teleport ? "teleport" : "hop") : beat.event.type;
   let ms = BASE_MS[key] ?? 0;
   if (reducedMotion) ms = Math.min(ms, beat.kind === "hop" ? 60 : 450);

@@ -5,7 +5,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { InstancedMesh, Matrix4, MeshBasicMaterial, type Group, type Mesh } from "three";
 import { frameGeometry, rbox } from "./geo";
 import { useQuality } from "./quality";
-import type { TileKind } from "@dd/engine";
+import type { TileKind, Zone } from "@dd/engine";
 import { CELL } from "../game/boardLayout";
 import { Building } from "./Building";
 import { PALETTE } from "./palette";
@@ -25,7 +25,7 @@ export interface TileModel {
   x: number;
   z: number;
   face: TileFace;
-  building: { level: number; color: string } | null;
+  building: { level: number; color: string; zone?: Zone; landmark: boolean } | null;
   gala: boolean;
   pickable: boolean;
   selected: boolean;
@@ -164,7 +164,7 @@ export function Tile({ tile, motion, onPick }: TileProps) {
   const texture = useMemo(
     () => makeTileTexture(face),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild only when visible text/colours change
-    [face.name, face.accent, face.caption, face.owner, face.corner],
+    [face.name, face.accent, face.caption, face.owner, face.corner, face.zone],
   );
   useEffect(() => () => texture.dispose(), [texture]);
 
@@ -196,7 +196,7 @@ export function Tile({ tile, motion, onPick }: TileProps) {
         {tile.building && (
           <group position={tile.kind === "resort" ? [-0.28, 0, 0.02] : [0, 0, 0]} scale={tile.kind === "resort" ? 0.8 : 1}>
             <Bounce on={tile.gala} motion={motion}>
-              <Building level={tile.building.level} color={tile.building.color} animate={motion} />
+              <Building level={tile.building.level} color={tile.building.color} zone={tile.building.zone} landmark={tile.building.landmark} animate={motion} />
             </Bounce>
           </group>
         )}

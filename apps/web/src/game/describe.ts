@@ -1,5 +1,6 @@
 import type { GameEvent, GameState, PlayerId } from "@dd/engine";
 import { formatMoney } from "./format";
+import { ZONE_INFO } from "./city";
 import { levelName, winReasonTitle } from "./labels";
 
 export interface LogEntry {
@@ -53,6 +54,12 @@ export function describeEvent(event: GameEvent, state: GameState): string | null
       return null;
     case "luckUsed":
       return `${name(event.playerId)} used a luck charge (${event.bias}) — ${event.remaining} left`;
+    case "zoned":
+      return `${name(event.playerId)} zoned ${tile(event.tile)} ${ZONE_INFO[event.zone].label}`;
+    case "cityIncome":
+      return event.net === 0
+        ? null
+        : `${name(event.playerId)}'s city ${event.net > 0 ? "earned" : "cost"} ${formatMoney(Math.abs(event.net))} (pop ${event.population}, ☺ ${Math.round(event.happiness)})`;
     case "gameOver":
       return `${name(event.winner)} wins — ${winReasonTitle(event.reason)}!`;
   }

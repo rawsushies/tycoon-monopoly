@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { selectIdle, useGameStore } from "../game/store";
 
-const KEY = "dice-dynasty:tips:v1";
+const KEY = "dice-dynasty:tips:v2";
 
 const TIPS: { title: string; text: string }[] = [
   { title: "Roll and move", text: "Roll the dice to hop around the board. Passing Payday earns a salary." },
-  { title: "Buy and build", text: "Land on a free city to buy it. Come back later to upgrade all the way to a Landmark." },
+  { title: "Buy and zone", text: "Land on a free parcel to buy it and pick a zone: homes, shops, works or parks. Come back later to build up to a Landmark." },
+  { title: "Your city pays", text: "Each turn your parcels earn income minus upkeep. Homes add residents; shops need residents; works pollute; parks keep everyone happy." },
+  { title: "Neighbours matter", text: "Shops love homes next door, works love other works, and parks cheer up nearby homes. Smoke next to homes makes them unhappy." },
+  { title: "Districts", text: "Own a whole colour district for bigger tolls and income, and zone it all the same for a hub bonus." },
   { title: "Tap to inspect", text: "Tap any tile on the board, or in the Next up strip, to see its owner, toll and takeover price." },
   { title: "Steer your luck", text: "Clover charges nudge a roll toward odd, even, low or high. They run out, so pick your moment." },
-  { title: "How to win", text: "Three colour sets, a whole side, every resort, or be richest at the final bell." },
+  { title: "How to win", text: "Grow a Metropolis of residents, own three districts, a whole side or every resort, or be richest at the final bell." },
 ];
 
 function loadDone(): boolean {

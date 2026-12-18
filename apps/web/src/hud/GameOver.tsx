@@ -1,4 +1,5 @@
 import { Avatar } from "../components/Avatar";
+import { cityStatsOf, metropolisTarget } from "../game/city";
 import { netWorth } from "../game/engineAdapter";
 import { formatMoney } from "../game/format";
 import { winReasonText, winReasonTitle } from "../game/labels";
@@ -65,7 +66,10 @@ export function GameOver() {
           {humanWon ? "You win!" : `${winner?.name ?? "Someone"} wins!`}
         </h2>
         <p className="gameover-card__reason">
-          <strong>{winReasonTitle(game.winner.reason)}</strong> — {winReasonText(game.winner.reason)}
+          <strong>{winReasonTitle(game.winner.reason)}</strong> —{" "}
+          {game.winner.reason === "metropolis" && winner
+            ? `reached ${cityStatsOf(game, winner.id)?.population ?? metropolisTarget(game) ?? 0} residents!`
+            : winReasonText(game.winner.reason)}
         </p>
 
         <ol className="podium" aria-label="Final standings">

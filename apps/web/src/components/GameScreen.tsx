@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { useMediaQuery } from "../hud/lib/useMediaQuery";
 import { useBotDriver } from "../game/useBotDriver";
 import { ActionPanel } from "../hud/ActionPanel";
+import { CityPanel } from "../hud/CityPanel";
 import { EventLog } from "../hud/EventLog";
 import { GameOver } from "../hud/GameOver";
 import { LastAction } from "../hud/LastAction";
@@ -48,6 +49,7 @@ export function GameScreen({ audioControls }: GameScreenProps = {}) {
         <header className="hud__top">
           <TopBar audioSlot={audioControls} />
           <PlayerCards />
+          <CityPanel />
           {phone && <LastAction />}
           <ThreatStrip />
         </header>

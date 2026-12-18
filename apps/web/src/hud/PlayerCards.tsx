@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { GameState, PlayerState } from "@dd/engine";
+import type { CityStats, GameState, PlayerState } from "@dd/engine";
+import { MoodIcon, PopIcon } from "../components/ZoneIcon";
+import { cityStatsOf } from "../game/city";
 import { Avatar } from "../components/Avatar";
 import { AnimatedMoney } from "../components/AnimatedNumber";
 import { Clover } from "../components/Clover";
@@ -67,10 +69,11 @@ interface CardProps {
   rank: number;
   worth: number;
   best: number;
+  city: CityStats | null;
   registerEl: (id: string, el: HTMLLIElement | null) => void;
 }
 
-function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, registerEl }: CardProps) {
+function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, city, registerEl }: CardProps) {
   const cash = view.cash[player.id] ?? player.cash;
   const floaters = useCashFloaters(cash);
   const bankrupt = view.bankrupt[player.id] ?? player.bankrupt;
@@ -111,9 +114,26 @@ function PlayerCard({ player, botIndex, view, game, isTurn, rank, worth, best, r
           {isTurn && <span className="pcard__turn">Turn</span>}
         </div>
         <AnimatedMoney value={cash} className="pcard__cash" />
-        <div className="pcard__worth">
+        <div className={`pcard__worth${city ? " has-city" : ""}`}>
           Worth {formatMoney(worth)}<span className="pcard__lots"> · {owned} lots</span>
         </div>
+        {city && !bankrupt && (
+          <div
+            className="pcard__city"
+            data-testid={`city-line-${player.id}`}
+            aria-label={`${city.population} residents, happiness ${Math.round(city.happiness)}, net ${formatDelta(city.net)} per turn`}
+          >
+            <span title="Residents">
+              <PopIcon /> {city.population}
+            </span>
+            <span title="Happiness" className={city.happiness < (game.balance.city?.baseHappiness ?? 50) ? "is-low" : "is-ok"}>
+              <MoodIcon happy={city.happiness >= (game.balance.city?.baseHappiness ?? 50)} /> {Math.round(city.happiness)}
+            </span>
+            <span title="Net city income per turn" className={city.net >= 0 ? "is-up" : "is-down"}>
+              {formatDelta(city.net)}/t
+            </span>
+          </div>
+        )}
         <div className="pcard__bar" role="img" aria-label={`Net worth ${formatMoney(worth)}`}>
           <i style={{ width: `${Math.round(fraction * 100)}%` }} />
         </div>
@@ -160,7 +180,8 @@ export function PlayerCards() {
       bankrupt: shown.players.find((q) => q.id === p.id)?.bankrupt ?? false,
     }));
     const ids = rankPlayers(entries, order.current);
-    return { ids, worth: new Map(entries.map((e) => [e.id, e.worth])), best: Math.max(0, ...entries.map((e) => e.worth)) };
+    const city = new Map(game.players.map((p) => [p.id, cityStatsOf(shown, p.id)]));
+    return { ids, city, worth: new Map(entries.map((e) => [e.id, e.worth])), best: Math.max(0, ...entries.map((e) => e.worth)) };
   }, [game, view]);
   if (ranked) order.current = ranked.ids;
 
@@ -200,6 +221,7 @@ export function PlayerCards() {
             rank={i + 1}
             worth={ranked.worth.get(p.id) ?? 0}
             best={ranked.best}
+            city={ranked.city.get(p.id) ?? null}
             registerEl={(pid, el) => {
               if (el) els.current.set(pid, el);
               else els.current.delete(pid);

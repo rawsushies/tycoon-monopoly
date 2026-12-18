@@ -1,7 +1,7 @@
-import type { GameEvent, PlayerId, TileIndex } from "@dd/engine";
+import type { GameEvent, PlayerId, TileIndex, Zone } from "@dd/engine";
 import type { BoardView } from "./view";
 
-export type FxKind = "coins" | "stamp" | "pop" | "sparkle" | "poof";
+export type FxKind = "coins" | "stamp" | "pop" | "sparkle" | "poof" | "income" | "zone";
 
 export interface Fx {
   id: number;
@@ -10,6 +10,11 @@ export interface Fx {
   color?: string;
   /** Wall-clock ms when it started, for animation progress. */
   born: number;
+  /** Floating text ("+12K") for income labels. */
+  label?: string;
+  zone?: Zone;
+  /** Extra start delay in ms (staggered income labels). */
+  delay?: number;
 }
 
 export interface Toast {
@@ -23,6 +28,25 @@ export interface FxRequest {
   kind: FxKind;
   tile: TileIndex | "player";
   playerId?: PlayerId;
+  label?: string;
+  zone?: Zone;
+  delay?: number;
+}
+
+/**
+ * All on-board effects for an event. Most events map to one effect (`fxForEvent`); a
+ * city income settlement fans out into a floating label over every earning parcel.
+ */
+export function fxListForEvent(event: GameEvent, money: (n: number) => string): FxRequest[] {
+  if (event.type === "cityIncome") {
+    return event.parcels
+      .filter((p) => p.income > 0)
+      .slice(0, 12)
+      .map((p, i) => ({ kind: "income" as const, tile: p.tile, label: `+${money(p.income)}`, delay: i * 70 }));
+  }
+  if (event.type === "zoned") return [{ kind: "zone", tile: event.tile, zone: event.zone }];
+  const one = fxForEvent(event);
+  return one ? [one] : [];
 }
 
 /** Which on-board effect an event should trigger (pure; position resolved by caller). */

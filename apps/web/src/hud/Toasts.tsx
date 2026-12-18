@@ -7,7 +7,7 @@ export function Toasts() {
     <div className="toasts" aria-live="polite">
       {toasts.map((t) => (
         <button key={t.id} type="button" className={`toast toast--${t.tone}`} onClick={() => dismiss(t.id)} data-testid="toast">
-          <span className="toast__kicker">Fortune card</span>
+          <span className="toast__kicker">{t.tone === "fortune" ? "Fortune card" : "Your city"}</span>
           <strong className="toast__title">{t.title}</strong>
           <span className="toast__text">{t.text}</span>
         </button>
