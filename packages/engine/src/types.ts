@@ -165,6 +165,8 @@ export interface CityConfig {
   /** Owning every parcel of a district: income and toll × districtMultiplier; all one zone: × hubMultiplier on top. */
   districtMultiplier: number;
   hubMultiplier: number;
+  /** Rezoning an own parcel costs invested value × rezoneCostRate. Absent = rezoning disabled. */
+  rezoneCostRate?: number;
   /** Win: owner's total population reaches this (checked after every action). Absent/0 = off. */
   metropolisPopulation?: number;
   /** Landmark (level 4) needs ≥ min(this, district size) own parcels in the district. Absent = no gate. */
@@ -247,6 +249,8 @@ export type Phase =
       maxLevel: number;
       /** City mode: the parcel is unzoned, so every `build` must carry a `zone`. */
       needsZone?: boolean;
+      /** City mode: the player already rezoned this parcel during this visit (one rezone per visit). */
+      rezoned?: boolean;
     }
   /** Just paid toll on a rival's city: may `takeover` for `price`, or `skip`. */
   | { type: "awaitTakeover"; tile: TileIndex; price: number }
@@ -301,6 +305,8 @@ export type Action =
   /** Buy and/or build up to `level` on the tile from the awaitBuild phase. */
   | { type: "build"; playerId: PlayerId; level: number; zone?: Zone }
   | { type: "takeover"; playerId: PlayerId }
+  /** City mode, awaitBuild on your own zoned parcel: change its zone for `rezoneCost` (see CityConfig.rezoneCostRate). */
+  | { type: "rezone"; playerId: PlayerId; zone: Zone }
   | { type: "skip"; playerId: PlayerId }
   | { type: "jet"; playerId: PlayerId; tile: TileIndex }
   | { type: "gala"; playerId: PlayerId; tile: TileIndex }
@@ -333,6 +339,7 @@ export type GameEvent =
   | { type: "turnEnded"; playerId: PlayerId }
   | { type: "luckUsed"; playerId: PlayerId; bias: RollBias; remaining: number }
   | { type: "zoned"; playerId: PlayerId; tile: TileIndex; zone: Zone }
+  | { type: "rezoned"; playerId: PlayerId; tile: TileIndex; from: Zone; to: Zone; cost: number }
   /** City mode: per-turn city economy settled at the start of the owner's turn (net may be negative). */
   | {
       type: "cityIncome";
