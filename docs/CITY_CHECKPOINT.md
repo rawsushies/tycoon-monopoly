@@ -18,7 +18,8 @@ Status 08:25 WIB: agents A (engine, opus), B (bots/sim, sonnet), C (web, opus) l
 - [x] E7 done (artifact v 1797579889-441f): web = how-to-play screen, zone advisor deltas, QA sweep both maps + phone landscape
 - [x] E8 done (artifact v 1797580373-9dd4): left player-card column off-screen/gaps bug (r7-harbor-bay-mid.png), spectator banner after human bust
 - [x] E9 done (maple-hollow map; artifact v 1797581286-554e): web = 3D city-event visuals (cards, takeover, bust, metropolis beacon, hub monument); content(sonnet) = 3rd map maple-hollow
-- [ ] E10 (running 15:10 WIB, sonnet): bundle split + loading screen, Daily City challenge
+- [x] E10 done (artifact v 1797581787-927f): bundle split + loading screen, Daily City challenge
+- [ ] E10b (running 15:18 WIB): game-feel playtest at 1x + top fixes (notes: scratchpad/playtest-r11.md)
 - [ ] E11: final balance re-run (2/3/4p, 3 maps) after all changes; update balance.ts header
 - [ ] E12 (~02:00 WIB): update PR #3 description, final screenshots
 - [ ] FINAL (by ~03:00 WIB): full CI set, 4000-game report in balance.ts, artifact, PR #3 ready-for-review + summary; ask user before merging to main (Pages). Delete trigger trig_01BvszKGEt3siAdyUNQHTiow.
