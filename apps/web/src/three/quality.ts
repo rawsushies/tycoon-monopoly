@@ -22,14 +22,14 @@ export type Tier = 0 | 1 | 2;
 interface QualityStore {
   tier: Tier;
   setTier: (tier: Tier) => void;
-  /** Lowest render DPR the adaptive scaler may use (1.5 normally; 1.25 on very slow devices). */
+  /** Lowest render DPR the adaptive scaler may use (2 normally; 1.75 on very slow devices; never above the device ratio). */
   dprFloor: number;
   setDprFloor: (floor: number) => void;
 }
 
-export const DPR_FLOOR = 1.5;
+export const DPR_FLOOR = 2;
 /** Never go softer than this: below it the tile labels stop being readable on phones. */
-export const DPR_FLOOR_SLOW = 1.25;
+export const DPR_FLOOR_SLOW = 1.75;
 
 export const useQuality = create<QualityStore>()((set) => ({
   tier: LOW_FX ? 0 : 2,

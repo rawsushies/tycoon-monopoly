@@ -143,8 +143,8 @@ function BoardContents({ game, dusk }: { game: GameState; dusk: number }) {
   );
 }
 
-/** Render-resolution range. Below ~1.5x the board turns soft on high-density phone screens. */
-const MAX_DPR = 2;
+/** Render-resolution range. Below ~2x the board turns soft on 3x phone screens; the performance fallback sheds effects, not sharpness. */
+const MAX_DPR = 2.5;
 const clampDpr = (want: number, floor = useQuality.getState().dprFloor) =>
   Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.max(floor, Math.round(want * 4) / 4));
 
