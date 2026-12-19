@@ -86,6 +86,8 @@ function drawZoneBadge(ctx: CanvasRenderingContext2D, zone: Zone, cx: number, cy
 }
 
 const SIZE = 256;
+/** Tile faces are drawn in SIZE units but rasterised at 2x, so names stay crisp on high-density phone screens. */
+const TILE_TEX_SCALE = 2;
 /** Width of the building strip on side-column tiles (texture px of 256). */
 const SIDE_LOT_W = 84;
 
@@ -146,10 +148,11 @@ function fitFont(ctx: CanvasRenderingContext2D, lines: string[], maxWidth: numbe
 /** Draws the top face of a tile: accent band (where props stand), name, caption. */
 export function makeTileTexture(face: TileFace): CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = SIZE;
+  canvas.width = SIZE * TILE_TEX_SCALE;
+  canvas.height = SIZE * TILE_TEX_SCALE;
   const ctx = canvas.getContext("2d");
   if (!ctx) return new CanvasTexture(canvas);
+  ctx.scale(TILE_TEX_SCALE, TILE_TEX_SCALE);
 
   ctx.fillStyle = face.owner ? tint(face.owner, 0.82) : PALETTE.tile;
   ctx.fillRect(0, 0, SIZE, SIZE);
@@ -211,7 +214,7 @@ export function makeTileTexture(face: TileFace): CanvasTexture {
 
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 
@@ -269,7 +272,7 @@ export function makeLogoTexture(): CanvasTexture {
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 

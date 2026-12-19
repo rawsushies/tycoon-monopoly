@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DPR_FLOOR_SLOW, probeVerdict } from "./quality";
+import { DPR_FLOOR, DPR_FLOOR_SLOW, probeVerdict } from "./quality";
 
 const frames = (ms: number, n = 120) => Array.from({ length: n }, () => ms);
 
@@ -12,7 +12,9 @@ describe("auto quality probe", () => {
   });
   it("also lowers the DPR floor, but never below readable, when very slow", () => {
     expect(probeVerdict(frames(45), 2)).toMatchObject({ tier: 1, dprFloor: DPR_FLOOR_SLOW });
-    expect(DPR_FLOOR_SLOW).toBeGreaterThanOrEqual(1.25);
+    // Below ~1.75x a 3x phone screen looks blurry (regressed twice).
+    expect(DPR_FLOOR_SLOW).toBeGreaterThanOrEqual(1.75);
+    expect(DPR_FLOOR).toBeGreaterThanOrEqual(2);
   });
   it("ignores too few samples, LOW_FX and hitches", () => {
     expect(probeVerdict(frames(45, 5), 2).tier).toBeNull();
